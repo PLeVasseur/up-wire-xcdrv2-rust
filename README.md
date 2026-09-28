@@ -1,8 +1,41 @@
 # up-wire-xcdrv2-rust
 
-External `XcdrV2Wire` proof crate for the userializer first wave.
+Typed fixed-field `XcdrV2Wire` payload codec for uProtocol.
 
-This crate intentionally implements only the constrained `VehicleSignalV1`
-little-endian XCDRv2 fixture adapter needed by `USR-05X`. It uses public
-`up-rust` selected-wire traits and native-prefix metadata APIs only; broad
-XTypes/codegen support is out of first-wave scope.
+`#[derive(up_wire_xcdrv2::XcdrV2Type)]` maps an external named-field struct
+whose fields are fixed-size scalars or fixed arrays into little-endian
+PLAIN_CDR2 bytes. The crate also retains the constrained `VehicleSignalV1`
+fixture and uses only public `up-rust` selected-wire traits and native-prefix
+metadata APIs.
+
+## Deployment identity
+
+Selecting `XcdrV2Wire` opts into this profile's deployment-private payload encoding
+`0xF001` for the constrained PLAIN_CDR2 contract above. Peers must agree to that
+assignment and reserve it consistently with all other private encodings, including
+native-profile tables. It is not a public uProtocol registry allocation.
+
+Use the typed `XCDR_V2_PAYLOAD_ENCODING` constant; the numeric
+`XCDR_V2_ENCODING_ID` alias is deprecated. Private production formats may keep
+their assignments long-term under explicit peer agreement.
+
+Native structural type tokens are separate metadata and are not produced by
+this serialized payload codec.
+
+Dynamic strings, vectors, optionals, unions, and broad XTypes/codegen support
+remain intentionally unsupported.
+
+## Decoder and wire identity guide
+
+The [decoder and identity chapter](docs/decoder-and-identity.md), also rendered
+as `up_wire_xcdrv2::guide`, describes the pre-reserve fixed-array extent checks,
+reader limit and measured allocation regressions. Payload and wire/family/layout
+IDs are separate namespaces recorded in one deployment agreement. This wire uses
+registered first-wave SDK identities; private alternatives require literal
+matching before exposure. Provisional wire/native conventions are not global
+registry assignments. The broader specification remains deferred.
+
+Public documentation is enforced with `missing_docs = "deny"` in the codec and
+derive crate; the guide example is compiled by `cargo test --doc`.
+Exact per-request allocation evidence uses the test-only `tracking-allocator`
+0.4.0 dependency (MPL-2.0). It is not linked into the production codec.

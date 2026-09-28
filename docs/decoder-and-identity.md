@@ -1,0 +1,60 @@
+# Decoder allocation and deployment identity
+
+The payload encoding is `XCDR_V2_PAYLOAD_ENCODING`, a typed `PayloadEncoding`
+with value `0xF001`. `XCDR_V2_ENCODING_ID` remains a deprecated numeric alias.
+Production deployments may use private encodings permanently when peers agree
+on their meaning and reserve them consistently in the deployment agreement.
+
+Payload encoding and selected wire/family/layout identity are separate
+namespaces. The payload private band does not assign wire identities. This
+wire uses the SDK's registered first-wave XCDRv2 wire/family and native-prefix
+layout identities. Registered pairs may use compact references; a private
+replacement requires literal agreement before typed exposure. Record both
+namespaces in the same deployment agreement, without treating a compact alias
+as global identity. The broader wire/native profile specification remains
+deferred; provisional implementation conventions are not registry assignments.
+
+## Fixed-array decoding
+
+The public payload entry checks the type's exact encoded length. The hidden
+derive helper independently checks `count * encoded_element_size`, initial
+alignment padding, and the resulting end offset with checked arithmetic before
+reserving a fixed array's temporary vector. Each field read still checks its
+actual range and scalar validity. Truncated helper input cannot justify a large
+array allocation simply because the application type declares one.
+
+For supported scalars, output element storage is justified by the corresponding
+encoded bytes. Nested fixed arrays can use temporary storage at each trusted
+type nesting level. This is not a general dynamic CDR decoder: strings,
+sequences, optionals, unions and mutable/appendable type evolution remain
+unsupported. Reader decode retains the caller's explicit `PayloadDecodeLimit`
+and the exact fixed-schema length checks.
+
+```rust
+use up_rust::{DecodePayload, EncodePayload, PayloadCodecIdentity};
+use up_wire_xcdrv2::{XcdrV2Type, XcdrV2Wire, XCDR_V2_PAYLOAD_ENCODING};
+
+#[derive(Debug, PartialEq, XcdrV2Type)]
+struct Sample {
+    values: [u32; 4],
+}
+let sample = Sample { values: [1, 2, 3, 4] };
+let bytes = XcdrV2Wire::encode_payload_owned(&sample)?;
+let decoded: Sample = XcdrV2Wire::decode_payload(&bytes)?;
+assert_eq!(decoded, sample);
+assert_eq!(XcdrV2Wire::encoding(), XCDR_V2_PAYLOAD_ENCODING);
+# Ok::<(), up_rust::UWireError>(())
+```
+
+## Allocation regression evidence
+
+`tests/allocation_bounds.rs` measures actual allocation requests and peak live
+bytes for hostile/truncated helper input and valid aligned/empty arrays.
+The hostile 32,768-element array over four input bytes must stay below 4 KiB
+of diagnostic allocation. Fixtures are built before measurement; results are
+dropped before it ends. A test-only `tracking-allocator` observer records count,
+total requested bytes, exact largest request and peak live requested bytes for
+the measurement's allocation group. Instrumentation headers are excluded from
+requested sizes. Its known-allocation regression distinguishes these statistics
+and ignores storage created before measurement. No production allocation budget is
+introduced. Payload golden bytes remain the compatibility oracle.
