@@ -8,6 +8,11 @@ PLAIN_CDR2 bytes. The crate also retains the constrained `VehicleSignalV1`
 fixture and uses only public `up-rust` selected-wire traits and native-prefix
 metadata APIs.
 
+Metadata layout identity is supplied by `NativePrefixFrameMetadataCodec`, not the
+wire marker. Build metadata context from both selected wire and codec; the
+[identity guide](docs/decoder-and-identity.md) shows the current contract. Payload
+goldens and canonical metadata bytes are unchanged by this API separation.
+
 ## Deployment identity
 
 Selecting `XcdrV2Wire` opts into this profile's deployment-private payload encoding

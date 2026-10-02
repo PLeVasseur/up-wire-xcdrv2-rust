@@ -19,7 +19,7 @@ use std::{convert::TryInto, io::Read, marker::PhantomData};
 use up_rust::{
     DecodePayload, EncodePayload, PayloadCodecIdentity, PayloadDecodeLimit, PayloadEncoding,
     PayloadLayout, ReadDecodePayload, UWire, UWireError, UWirePayload, WireIdentity,
-    NATIVE_PREFIX_METADATA_LAYOUT_ID, XCDR_V2_PAYLOAD_FAMILY_ID, XCDR_V2_WIRE_ID,
+    XCDR_V2_PAYLOAD_FAMILY_ID, XCDR_V2_WIRE_ID,
 };
 
 const XCDR2_LE_FIXTURE_PREFIX: [u8; 4] = [0x06, 0x00, 0x00, 0x00];
@@ -56,13 +56,14 @@ pub const VEHICLE_SIGNAL_V1_GOLDEN_BYTES: [u8; VehicleSignalV1::ENCODED_LEN] = [
 ];
 
 /// External selected wire marker for constrained XCDRv2 payloads.
+/// The configured metadata codec owns layout identity; this marker declares only
+/// the selected wire, payload family and format version.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct XcdrV2Wire;
 
 impl UWire for XcdrV2Wire {
     const WIRE_ID: WireIdentity = XCDR_V2_WIRE_ID;
     const PAYLOAD_FAMILY_ID: WireIdentity = XCDR_V2_PAYLOAD_FAMILY_ID;
-    const METADATA_LAYOUT_ID: WireIdentity = NATIVE_PREFIX_METADATA_LAYOUT_ID;
     const FORMAT_VERSION: u16 = up_rust::wire::FORMAT_VERSION;
 }
 
@@ -716,10 +717,22 @@ mod tests {
         let metadata = crate_metadata();
         let codec = NativePrefixFrameMetadataCodec;
         let encoded = codec
-            .encode_frame_metadata(XcdrV2Wire::metadata_context(), &metadata)
+            .encode_frame_metadata(
+                up_rust::UWireMetadataContext::from_wire::<
+                    XcdrV2Wire,
+                    NativePrefixFrameMetadataCodec,
+                >(),
+                &metadata,
+            )
             .expect("encode metadata");
         let decoded = codec
-            .decode_frame_metadata(XcdrV2Wire::metadata_context(), &encoded)
+            .decode_frame_metadata(
+                up_rust::UWireMetadataContext::from_wire::<
+                    XcdrV2Wire,
+                    NativePrefixFrameMetadataCodec,
+                >(),
+                &encoded,
+            )
             .expect("decode metadata");
 
         assert_eq!(decoded, metadata);

@@ -8,8 +8,8 @@
 
 use up_rust::{
     EncodePayload, NativePrefixFrameMetadataCodec, PayloadCodec, PreparedTxLoanSpec,
-    ReadDecodePayload, UFrameMetadata, UTxBuffer, UTxLoanSpec, UUri, UVecTxBuffer, UWire,
-    UWireMetadataCodec,
+    ReadDecodePayload, UFrameMetadata, UTxBuffer, UTxLoanSpec, UUri, UVecTxBuffer,
+    UWireMetadataCodec, UWireMetadataContext,
 };
 use up_wire_xcdrv2::{
     VehicleSignalV1, XcdrV2Mappable, XcdrV2Payload, XcdrV2Type, XcdrV2Wire,
@@ -44,7 +44,10 @@ fn serialized_zero_copy_tx_fixture_writes_xcdrv2_bytes_into_loan() {
     assert_eq!(prepared.payload_len(), VEHICLE_SIGNAL_V1_GOLDEN_BYTES.len());
     assert_eq!(prepared.payload_alignment(), 1);
     let decoded_metadata = codec
-        .decode_frame_metadata(XcdrV2Wire::metadata_context(), prepared.encoded_metadata())
+        .decode_frame_metadata(
+            UWireMetadataContext::from_wire::<XcdrV2Wire, NativePrefixFrameMetadataCodec>(),
+            prepared.encoded_metadata(),
+        )
         .expect("decode prepared metadata");
     assert_eq!(decoded_metadata, metadata);
 

@@ -14,6 +14,13 @@ namespaces in the same deployment agreement, without treating a compact alias
 as global identity. The broader wire/native profile specification remains
 deferred; provisional implementation conventions are not registry assignments.
 
+Metadata layout belongs to the configured metadata codec, not `XcdrV2Wire`.
+Construct context with
+`UWireMetadataContext::from_wire::<XcdrV2Wire, NativePrefixFrameMetadataCodec>()`.
+This combines the wire/family with the codec's layout identity without changing
+the canonical metadata or PLAIN_CDR2 payload bytes. This fixed serialized codec
+does not require a native profile agreement.
+
 ## Fixed-array decoding
 
 The public payload entry checks the type's exact encoded length. The hidden
