@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[advisories]
+ignore = []
+
+[licenses]
+allow = ["Apache-2.0", "BSD-2-Clause", "MIT", "MIT-0", "Unicode-3.0"]
+private = { ignore = true }
+
+[[licenses.exceptions]]
+name = "tracking-allocator"
+version = "=0.4.0"
+allow = ["MPL-2.0"] # test-only per-request allocation instrumentation
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = ["https://github.com/PLeVasseur/up-rust.git"]
+required-git-spec = "rev"

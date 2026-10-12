@@ -1,9 +1,11 @@
 [package]
 name = "up-wire-xcdrv2-macros"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2021"
-license = "Apache-2.0"
+rust-version = "1.88"
+license-file = "../LICENSE"
 publish = false
+description = "Derive support for fixed-field PLAIN_CDR2 uProtocol payloads"
 exclude = ["Cargo.lock"]
 
 [lib]
@@ -16,3 +18,4 @@ syn = { version = "2", features = ["full"] }
 
 [lints.rust]
 missing_docs = "deny"
+unsafe_code = "forbid"

@@ -1,3 +1,16 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+
 //! Fixed-field XCDRv2 selected-wire support for typed uProtocol payloads.
 //!
 //! External named-field structs can derive [`XcdrV2Type`] when every field is a
@@ -230,6 +243,7 @@ impl<'a> XcdrV2Decoder<'a> {
     }
 
     /// Reads fixed-width bytes after applying CDR alignment.
+    /// Truncated fields return [`UWireError::InvalidPayload`] before conversion.
     pub fn read_aligned_bytes(
         &mut self,
         alignment: usize,
@@ -300,9 +314,10 @@ macro_rules! xcdr_scalar {
 
             fn decode_field(decoder: &mut XcdrV2Decoder<'_>) -> Result<Self, UWireError> {
                 let bytes = decoder.read_aligned_bytes($alignment, Self::ENCODED_LEN)?;
-                Ok(<$ty>::$from_bytes(
-                    bytes.try_into().expect("fixed-width XCDRv2 scalar"),
-                ))
+                let fixed = bytes.try_into().map_err(|_| {
+                    UWireError::invalid_payload_length(Self::ENCODED_LEN, bytes.len())
+                })?;
+                Ok(<$ty>::$from_bytes(fixed))
             }
         }
     };
@@ -626,7 +641,23 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
-    use up_rust::{NativePrefixFrameMetadataCodec, PayloadCodec, UWireMetadataCodec};
+    use up_rust::{PayloadCodec, UFrameFieldsMetadataCodec, UWireMetadataCodec};
+
+    #[test]
+    fn truncated_fixed_width_scalar_returns_a_decode_error() {
+        for length in 0..core::mem::size_of::<u64>() {
+            let input = [0_u8; 8];
+            let mut decoder = XcdrV2Decoder::new(&input[..length], length).unwrap();
+            assert!(matches!(
+                u64::decode_field(&mut decoder),
+                Err(UWireError::InvalidPayload(_))
+            ));
+        }
+        let bytes = u64::MAX.to_le_bytes();
+        let mut decoder = XcdrV2Decoder::new(&bytes, bytes.len()).unwrap();
+        assert_eq!(u64::decode_field(&mut decoder).unwrap(), u64::MAX);
+        decoder.finish().unwrap();
+    }
 
     #[test]
     fn vehicle_signal_golden_bytes_are_frozen() {
@@ -710,27 +741,21 @@ mod tests {
     }
 
     #[test]
-    fn metadata_uses_public_up_rust_native_prefix_api() {
+    fn metadata_uses_public_uframe_fields_api() {
         assert_eq!(XcdrV2Wire::WIRE_ID, XCDR_V2_WIRE_ID);
         assert_eq!(XcdrV2Wire::PAYLOAD_FAMILY_ID, XCDR_V2_PAYLOAD_FAMILY_ID);
 
         let metadata = crate_metadata();
-        let codec = NativePrefixFrameMetadataCodec;
+        let codec = UFrameFieldsMetadataCodec;
         let encoded = codec
             .encode_frame_metadata(
-                up_rust::UWireMetadataContext::from_wire::<
-                    XcdrV2Wire,
-                    NativePrefixFrameMetadataCodec,
-                >(),
+                up_rust::UWireMetadataContext::from_wire::<XcdrV2Wire, UFrameFieldsMetadataCodec>(),
                 &metadata,
             )
             .expect("encode metadata");
         let decoded = codec
             .decode_frame_metadata(
-                up_rust::UWireMetadataContext::from_wire::<
-                    XcdrV2Wire,
-                    NativePrefixFrameMetadataCodec,
-                >(),
+                up_rust::UWireMetadataContext::from_wire::<XcdrV2Wire, UFrameFieldsMetadataCodec>(),
                 &encoded,
             )
             .expect("decode metadata");

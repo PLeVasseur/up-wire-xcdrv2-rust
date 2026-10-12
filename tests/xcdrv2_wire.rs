@@ -1,15 +1,21 @@
 /********************************************************************************
  * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
 //! Selected-wire layout, metadata and typed payload conformance.
 
 use up_rust::{
-    EncodePayload, NativePrefixFrameMetadataCodec, PayloadCodec, PreparedTxLoanSpec,
-    ReadDecodePayload, UFrameMetadata, UTxBuffer, UTxLoanSpec, UUri, UVecTxBuffer,
-    UWireMetadataCodec, UWireMetadataContext,
+    EncodePayload, PayloadCodec, ReadDecodePayload, UFrameFieldsMetadataCodec, UFrameMetadata,
+    UTxBuffer, UTxLoanSpec, UUri, UVecTxBuffer, UWireMetadataCodec, UWireMetadataContext,
 };
 use up_wire_xcdrv2::{
     VehicleSignalV1, XcdrV2Mappable, XcdrV2Payload, XcdrV2Type, XcdrV2Wire,
@@ -28,35 +34,33 @@ struct ExternalFixedPayload {
 }
 
 #[test]
-fn serialized_zero_copy_tx_fixture_writes_xcdrv2_bytes_into_loan() {
+fn serialized_payload_writes_xcdrv2_bytes_into_caller_storage() {
     let metadata = metadata();
     let layout = XcdrV2Wire::payload_layout(&VEHICLE_SIGNAL_V1_GOLDEN_VALUE)
         .expect("measure XCDRv2 payload");
     let spec = UTxLoanSpec::payload(metadata.clone(), layout.len(), layout.align())
         .expect("create TX loan spec");
-    let codec = NativePrefixFrameMetadataCodec;
-    let prepared =
-        PreparedTxLoanSpec::from_validated::<XcdrV2Wire, NativePrefixFrameMetadataCodec>(
-            spec, &codec,
+    let codec = UFrameFieldsMetadataCodec;
+    let encoded_metadata = codec
+        .encode_frame_metadata(
+            UWireMetadataContext::from_wire::<XcdrV2Wire, UFrameFieldsMetadataCodec>(),
+            spec.metadata(),
         )
-        .expect("prepare selected-wire TX");
+        .expect("encode selected-wire metadata");
 
-    assert_eq!(prepared.payload_len(), VEHICLE_SIGNAL_V1_GOLDEN_BYTES.len());
-    assert_eq!(prepared.payload_alignment(), 1);
+    assert_eq!(spec.payload_len(), VEHICLE_SIGNAL_V1_GOLDEN_BYTES.len());
+    assert_eq!(layout.align(), 1);
     let decoded_metadata = codec
         .decode_frame_metadata(
-            UWireMetadataContext::from_wire::<XcdrV2Wire, NativePrefixFrameMetadataCodec>(),
-            prepared.encoded_metadata(),
+            UWireMetadataContext::from_wire::<XcdrV2Wire, UFrameFieldsMetadataCodec>(),
+            &encoded_metadata,
         )
         .expect("decode prepared metadata");
     assert_eq!(decoded_metadata, metadata);
 
-    let mut tx = UVecTxBuffer::with_alignment(
-        prepared.metadata().clone(),
-        prepared.payload_len(),
-        prepared.payload_alignment(),
-    )
-    .expect("loan vector TX storage");
+    let mut tx =
+        UVecTxBuffer::with_alignment(spec.metadata().clone(), spec.payload_len(), layout.align())
+            .expect("loan vector TX storage");
     XcdrV2Wire::encode_payload(&VEHICLE_SIGNAL_V1_GOLDEN_VALUE, tx.payload_mut())
         .expect("write serialized XCDRv2 bytes into loan");
 
@@ -77,7 +81,7 @@ fn public_trait_bounds_accept_supported_fixture() {
 }
 
 #[test]
-fn external_fixed_field_type_round_trips_through_final_traits() {
+fn external_fixed_field_type_round_trips_through_public_traits() {
     let value = ExternalFixedPayload {
         sequence: 7,
         ready: true,
