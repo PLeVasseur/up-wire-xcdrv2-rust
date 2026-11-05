@@ -773,7 +773,7 @@ checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
 [[package]]
 name = "up-rust"
 version = "0.10.0-SNAPSHOT"
-source = "git+https://github.com/PLeVasseur/up-rust.git?rev=e7fbe175bc3dc9327489e991a17b0caf7678edeb#e7fbe175bc3dc9327489e991a17b0caf7678edeb"
+source = "git+https://github.com/PLeVasseur/up-rust.git?rev=5c09d30b5fcf95161cad3ce5da5c43a7d76b0291#5c09d30b5fcf95161cad3ce5da5c43a7d76b0291"
 dependencies = [
  "async-trait",
  "bytes",
@@ -795,7 +795,7 @@ dependencies = [
 [[package]]
 name = "up-rust-macros"
 version = "0.10.0-SNAPSHOT"
-source = "git+https://github.com/PLeVasseur/up-rust.git?rev=e7fbe175bc3dc9327489e991a17b0caf7678edeb#e7fbe175bc3dc9327489e991a17b0caf7678edeb"
+source = "git+https://github.com/PLeVasseur/up-rust.git?rev=5c09d30b5fcf95161cad3ce5da5c43a7d76b0291#5c09d30b5fcf95161cad3ce5da5c43a7d76b0291"
 dependencies = [
  "proc-macro2",
  "quote",

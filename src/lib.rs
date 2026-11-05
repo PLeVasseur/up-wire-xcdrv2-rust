@@ -769,7 +769,7 @@ mod tests {
 
     fn crate_metadata() -> up_rust::UFrameMetadata {
         let topic =
-            up_rust::UUri::try_from_parts("vehicle", 0x4210, 0x01, 0x9000).expect("topic URI");
+            up_rust::UUri::try_from_parts("vehicle", 0x0001_4210, 0x01, 0x9000).expect("topic URI");
         up_rust::UFrameMetadata::publish(topic)
             .with_payload_encoding(
                 XcdrV2Wire::payload_encoding(None).expect("fixed XCDRv2 profile"),
