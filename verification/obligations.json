@@ -1,0 +1,553 @@
+{
+ "schema": "up-verify-harness-obligations-v1",
+ "spec_prefix": "UPProtocol.Spec",
+ "witness_module": "UpWireXcdr2Core.Witness",
+ "obligations": [
+  {
+   "rust": "primitive::Xcdr2Primitive::width",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_width_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.impl.width",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_width_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Primitive::byte_width",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_byte_width_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.impl.byte_width",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_byte_width_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Primitive::gap",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_gap_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.impl.gap",
+   "spec": "UPProtocol.Wires.XCDR2.gap",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_gap_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Primitive::admits",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_admits_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.impl.admits",
+   "spec": "UPProtocol.Wires.XCDR2.Scalar",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_admits_w"
+  },
+  {
+   "rust": "primitive::padding",
+   "theorem": "UpWireXcdr2Core.Headline.padding_refines",
+   "function": "UpWireXcdr2Core.primitive.padding",
+   "spec": "UPProtocol.Wires.XCDR2.padding",
+   "witness": "UpWireXcdr2Core.Witness.padding_w"
+  },
+  {
+   "rust": "primitive::boolean_octets",
+   "theorem": "UpWireXcdr2Core.Headline.boolean_octets_anchored",
+   "function": "UpWireXcdr2Core.primitive.boolean_octets",
+   "spec": "UPProtocol.Wires.XCDR2.boolRun",
+   "witness": "UpWireXcdr2Core.Witness.boolean_octets_w"
+  },
+  {
+   "rust": "primitive::array_size",
+   "theorem": "UpWireXcdr2Core.Headline.array_size_refines",
+   "function": "UpWireXcdr2Core.primitive.array_size",
+   "spec": "UPProtocol.Wires.XCDR2.size",
+   "witness": "UpWireXcdr2Core.Witness.array_size_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::array",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_array_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.impl.array",
+   "spec": "UPProtocol.Wires.XCDR2.Field.mk",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_array_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::scalar",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_scalar_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.impl.scalar",
+   "spec": "UPProtocol.Wires.XCDR2.Field.mk",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_scalar_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::size",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_size_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.impl.size",
+   "spec": "UPProtocol.Wires.XCDR2.size",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_size_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::admits",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_admits_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.impl.admits",
+   "spec": "UPProtocol.Wires.XCDR2.validBits",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_admits_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::placement",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_placement_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.impl.placement",
+   "spec": "UPProtocol.Wires.XCDR2.gap",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_placement_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::new",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_new_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.impl.new",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_new_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::header",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_header_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.impl.header",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_header_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::body_length",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_body_length_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.impl.body_length",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_body_length_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::padding",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_padding_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.impl.padding",
+   "spec": "UPProtocol.Wires.XCDR2.padding",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_padding_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::length",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_length_refines",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.impl.length",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_length_w"
+  },
+  {
+   "rust": "bounds::Layout::step",
+   "theorem": "UpWireXcdr2Core.Headline.layout_step_refines",
+   "function": "UpWireXcdr2Core.bounds.Layout.Insts.Up_wire_xcdrv2WalkMemberStepSetupError.step",
+   "spec": "UPProtocol.Wires.XCDR2.bodyLength",
+   "witness": "UpWireXcdr2Core.Witness.layout_step_w"
+  },
+  {
+   "rust": "walk::walk<bounds::Layout>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_layout_refines",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.bodyLength",
+   "witness": "UpWireXcdr2Core.Witness.walk_layout_w"
+  },
+  {
+   "rust": "bounds::body_length",
+   "theorem": "UpWireXcdr2Core.Headline.body_length_refines",
+   "function": "UpWireXcdr2Core.bounds.body_length",
+   "spec": "UPProtocol.Wires.XCDR2.bodyLength",
+   "witness": "UpWireXcdr2Core.Witness.body_length_w"
+  },
+  {
+   "rust": "bounds::LabelAbsent::step",
+   "theorem": "UpWireXcdr2Core.Headline.label_absent_step_anchored",
+   "function": "UpWireXcdr2Core.bounds.LabelAbsent.Insts.Up_wire_xcdrv2WalkMemberStepSetupError.step",
+   "spec": "UPProtocol.Wires.XCDR2.Field.name",
+   "witness": "UpWireXcdr2Core.Witness.label_absent_step_w"
+  },
+  {
+   "rust": "walk::walk<bounds::LabelAbsent>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_label_absent_anchored",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.Field.name",
+   "witness": "UpWireXcdr2Core.Witness.walk_label_absent_w"
+  },
+  {
+   "rust": "bounds::DistinctNames::step",
+   "theorem": "UpWireXcdr2Core.Headline.distinct_names_step_anchored",
+   "function": "UpWireXcdr2Core.bounds.DistinctNames.Insts.Up_wire_xcdrv2WalkMemberStepSetupError.step",
+   "spec": "UPProtocol.Wires.XCDR2.Field.name",
+   "witness": "UpWireXcdr2Core.Witness.distinct_names_step_w"
+  },
+  {
+   "rust": "walk::walk<bounds::DistinctNames>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_distinct_names_anchored",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.Field.name",
+   "witness": "UpWireXcdr2Core.Witness.walk_distinct_names_w"
+  },
+  {
+   "rust": "bounds::MemberChecks::step",
+   "theorem": "UpWireXcdr2Core.Headline.member_checks_step_anchored",
+   "function": "UpWireXcdr2Core.bounds.MemberChecks.Insts.Up_wire_xcdrv2WalkMemberStepSetupError.step",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.member_checks_step_w"
+  },
+  {
+   "rust": "walk::walk<bounds::MemberChecks>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_member_checks_anchored",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.walk_member_checks_w"
+  },
+  {
+   "rust": "bounds::SizeClass::new",
+   "theorem": "UpWireXcdr2Core.Headline.size_class_new_refines",
+   "function": "UpWireXcdr2Core.bounds.SizeClass.impl.new",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.size_class_new_w"
+  },
+  {
+   "rust": "bounds::SizeClass::body_length",
+   "theorem": "UpWireXcdr2Core.Headline.size_class_body_length_anchored",
+   "function": "UpWireXcdr2Core.bounds.SizeClass.impl.body_length",
+   "spec": "UPProtocol.Wires.XCDR2.bodyLength",
+   "witness": "UpWireXcdr2Core.Witness.size_class_body_length_w"
+  },
+  {
+   "rust": "bounds::SizeClass::extent",
+   "theorem": "UpWireXcdr2Core.Headline.size_class_extent_anchored",
+   "function": "UpWireXcdr2Core.bounds.SizeClass.impl.extent",
+   "spec": "UPProtocol.Wires.XCDR2.maxInput",
+   "witness": "UpWireXcdr2Core.Witness.size_class_extent_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::new",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_new_refines",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.impl.new",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_new_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::fields",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_fields_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.impl.fields",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_fields_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::size_class",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_size_class_refines",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.impl.size_class",
+   "spec": "UPProtocol.Wires.XCDR2.maxInput",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_size_class_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::encoder",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_encoder_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.impl.encoder",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_encoder_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::decoder",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_decoder_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.impl.decoder",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_decoder_w"
+  },
+  {
+   "rust": "codec::MemberValues::step",
+   "theorem": "UpWireXcdr2Core.Headline.member_values_step_refines",
+   "function": "UpWireXcdr2Core.codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step",
+   "spec": "UPProtocol.Wires.XCDR2.validBits",
+   "witness": "UpWireXcdr2Core.Witness.member_values_step_w"
+  },
+  {
+   "rust": "walk::walk<codec::MemberValues>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_member_values_refines",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.wellFormed",
+   "witness": "UpWireXcdr2Core.Witness.walk_member_values_w"
+  },
+  {
+   "rust": "codec::place",
+   "theorem": "UpWireXcdr2Core.Headline.place_anchored",
+   "function": "UpWireXcdr2Core.codec.place",
+   "spec": "UPProtocol.Wires.Octet",
+   "witness": "UpWireXcdr2Core.Witness.place_w"
+  },
+  {
+   "rust": "codec::MemberValues::write",
+   "theorem": "UpWireXcdr2Core.Headline.member_write_refines",
+   "function": "UpWireXcdr2Core.codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberWrite.write",
+   "spec": "UPProtocol.Wires.XCDR2.pack",
+   "witness": "UpWireXcdr2Core.Witness.member_write_w"
+  },
+  {
+   "rust": "walk::write_members<codec::MemberValues>",
+   "theorem": "UpWireXcdr2Core.Headline.write_members_refines",
+   "function": "UpWireXcdr2Core.walk.write_members",
+   "spec": "UPProtocol.Wires.XCDR2.pack",
+   "witness": "UpWireXcdr2Core.Witness.write_members_w"
+  },
+  {
+   "rust": "codec::Xcdr2Encoder::encode_into",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoder_encode_into_refines",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Encoder.impl.encode_into",
+   "spec": "UPProtocol.Wires.XCDR2.encode",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoder_encode_into_w"
+  },
+  {
+   "rust": "codec::octet",
+   "theorem": "UpWireXcdr2Core.Headline.octet_anchored",
+   "function": "UpWireXcdr2Core.codec.octet",
+   "spec": "UPProtocol.Wires.XCDR2.trailer",
+   "witness": "UpWireXcdr2Core.Witness.octet_w"
+  },
+  {
+   "rust": "codec::delimiter",
+   "theorem": "UpWireXcdr2Core.Headline.delimiter_refines",
+   "function": "UpWireXcdr2Core.codec.delimiter",
+   "spec": "UPProtocol.Wires.XCDR2.delimiter",
+   "witness": "UpWireXcdr2Core.Witness.delimiter_w"
+  },
+  {
+   "rust": "codec::BooleanScan::step",
+   "theorem": "UpWireXcdr2Core.Headline.boolean_scan_step_refines",
+   "function": "UpWireXcdr2Core.codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step",
+   "spec": "UPProtocol.Wires.XCDR2.scan",
+   "witness": "UpWireXcdr2Core.Witness.boolean_scan_step_w"
+  },
+  {
+   "rust": "walk::walk<codec::BooleanScan>",
+   "theorem": "UpWireXcdr2Core.Headline.walk_boolean_scan_refines",
+   "function": "UpWireXcdr2Core.walk.walk",
+   "spec": "UPProtocol.Wires.XCDR2.scan",
+   "witness": "UpWireXcdr2Core.Witness.walk_boolean_scan_w"
+  },
+  {
+   "rust": "codec::Xcdr2Decoder::decode",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_decoder_decode_refines",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Decoder.impl.decode",
+   "spec": "UPProtocol.Wires.XCDR2.decode",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_decoder_decode_w"
+  },
+  {
+   "rust": "codec::DecodedBody::as_bytes",
+   "theorem": "UpWireXcdr2Core.Headline.decoded_body_as_bytes_refines",
+   "function": "UpWireXcdr2Core.codec.DecodedBody.impl.as_bytes",
+   "spec": "UPProtocol.Wires.XCDR2.scan",
+   "witness": "UpWireXcdr2Core.Witness.decoded_body_as_bytes_w"
+  },
+  {
+   "rust": "codec::DecodedBody::member",
+   "theorem": "UpWireXcdr2Core.Headline.decoded_body_member_refines",
+   "function": "UpWireXcdr2Core.codec.DecodedBody.impl.member",
+   "spec": "UPProtocol.Wires.XCDR2.extract",
+   "witness": "UpWireXcdr2Core.Witness.decoded_body_member_w"
+  },
+  {
+   "rust": "codec::DecodedBody::members",
+   "theorem": "UpWireXcdr2Core.Headline.decoded_body_members_refines",
+   "function": "UpWireXcdr2Core.codec.DecodedBody.impl.members",
+   "spec": "UPProtocol.Wires.XCDR2.bodyLength",
+   "witness": "UpWireXcdr2Core.Witness.decoded_body_members_w"
+  },
+  {
+   "rust": "codec::MemberViews::next_member",
+   "theorem": "UpWireXcdr2Core.Headline.member_views_next_member_refines",
+   "function": "UpWireXcdr2Core.codec.MemberViews.impl.next_member",
+   "spec": "UPProtocol.Wires.XCDR2.extract",
+   "witness": "UpWireXcdr2Core.Witness.member_views_next_member_w"
+  },
+  {
+   "rust": "scalar::EncodedScalar::as_bytes",
+   "theorem": "UpWireXcdr2Core.Headline.encoded_scalar_as_bytes_anchored",
+   "function": "UpWireXcdr2Core.scalar.EncodedScalar.impl.as_bytes",
+   "spec": "UPProtocol.Wires.writeLE",
+   "witness": "UpWireXcdr2Core.Witness.encoded_scalar_as_bytes_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::encode_scalar",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_encode_scalar_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.encode_scalar",
+   "spec": "UPProtocol.Wires.writeLE",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_encode_scalar_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::decode_scalar",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_decode_scalar_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.decode_scalar",
+   "spec": "UPProtocol.Wires.readLE",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_decode_scalar_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::is_signed",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_is_signed_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.is_signed",
+   "spec": "UPProtocol.Wires.XCDR2.Primitive.i16",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_is_signed_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::is_unsigned",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_is_unsigned_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.is_unsigned",
+   "spec": "UPProtocol.Wires.XCDR2.Primitive.u16",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_is_unsigned_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::encode_signed",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_encode_signed_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.encode_signed",
+   "spec": "UPProtocol.Wires.XCDR2.signed",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_encode_signed_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::decode_signed",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_decode_signed_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.decode_signed",
+   "spec": "UPProtocol.Wires.XCDR2.signed",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_decode_signed_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::encode_unsigned",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_encode_unsigned_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.encode_unsigned",
+   "spec": "UPProtocol.Wires.XCDR2.Scalar",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_encode_unsigned_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::decode_unsigned",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_decode_unsigned_refines",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.decode_unsigned",
+   "spec": "UPProtocol.Wires.XCDR2.Scalar",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_decode_unsigned_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Primitive::eq",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_eq_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive.eq",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_eq_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::eq",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_eq_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded.eq",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_eq_w"
+  },
+  {
+   "rust": "bounds::CodecBounds::eq",
+   "theorem": "UpWireXcdr2Core.Headline.codec_bounds_eq_anchored",
+   "function": "UpWireXcdr2Core.bounds.CodecBounds.Insts.CoreCmpPartialEqCodecBounds.eq",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.codec_bounds_eq_w"
+  },
+  {
+   "rust": "bounds::SizeClass::eq",
+   "theorem": "UpWireXcdr2Core.Headline.size_class_eq_anchored",
+   "function": "UpWireXcdr2Core.bounds.SizeClass.Insts.CoreCmpPartialEqSizeClass.eq",
+   "spec": "UPProtocol.Wires.XCDR2.extent",
+   "witness": "UpWireXcdr2Core.Witness.size_class_eq_w"
+  },
+  {
+   "rust": "bounds::SetupError::eq",
+   "theorem": "UpWireXcdr2Core.Headline.setup_error_eq_anchored",
+   "function": "UpWireXcdr2Core.bounds.SetupError.Insts.CoreCmpPartialEqSetupError.eq",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.setup_error_eq_w"
+  },
+  {
+   "rust": "codec::Xcdr2Error::eq",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_error_eq_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error.eq",
+   "spec": "UPProtocol.Wires.XCDR2.decode",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_error_eq_w"
+  },
+  {
+   "rust": "scalar::ScalarError::eq",
+   "theorem": "UpWireXcdr2Core.Headline.scalar_error_eq_anchored",
+   "function": "UpWireXcdr2Core.scalar.ScalarError.Insts.CoreCmpPartialEqScalarError.eq",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.scalar_error_eq_w"
+  },
+  {
+   "rust": "bounds::CodecBounds::clone",
+   "theorem": "UpWireXcdr2Core.Headline.codec_bounds_clone_anchored",
+   "function": "UpWireXcdr2Core.bounds.CodecBounds.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.codec_bounds_clone_w"
+  },
+  {
+   "rust": "bounds::SizeClass::clone",
+   "theorem": "UpWireXcdr2Core.Headline.size_class_clone_anchored",
+   "function": "UpWireXcdr2Core.bounds.SizeClass.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.extent",
+   "witness": "UpWireXcdr2Core.Witness.size_class_clone_w"
+  },
+  {
+   "rust": "bounds::SetupError::clone",
+   "theorem": "UpWireXcdr2Core.Headline.setup_error_clone_anchored",
+   "function": "UpWireXcdr2Core.bounds.SetupError.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.validSchema",
+   "witness": "UpWireXcdr2Core.Witness.setup_error_clone_w"
+  },
+  {
+   "rust": "codec::Xcdr2Error::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_error_clone_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Error.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.decode",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_error_clone_w"
+  },
+  {
+   "rust": "codec::Xcdr2Wire::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_wire_clone_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Wire.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_wire_clone_w"
+  },
+  {
+   "rust": "codec::Xcdr2Encoder::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoder_clone_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Encoder.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoder_clone_w"
+  },
+  {
+   "rust": "codec::Xcdr2Decoder::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_decoder_clone_anchored",
+   "function": "UpWireXcdr2Core.codec.Xcdr2Decoder.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.ready",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_decoder_clone_w"
+  },
+  {
+   "rust": "codec::DecodedBody::clone",
+   "theorem": "UpWireXcdr2Core.Headline.decoded_body_clone_anchored",
+   "function": "UpWireXcdr2Core.codec.DecodedBody.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.scan",
+   "witness": "UpWireXcdr2Core.Witness.decoded_body_clone_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Primitive::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_clone_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Primitive.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_clone_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Field::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_field_clone_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Field.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.size",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_field_clone_w"
+  },
+  {
+   "rust": "primitive::Xcdr2Encoded::clone",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_encoded_clone_anchored",
+   "function": "UpWireXcdr2Core.primitive.Xcdr2Encoded.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.frame",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_encoded_clone_w"
+  },
+  {
+   "rust": "scalar::ScalarError::clone",
+   "theorem": "UpWireXcdr2Core.Headline.scalar_error_clone_anchored",
+   "function": "UpWireXcdr2Core.scalar.ScalarError.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.XCDR2.width",
+   "witness": "UpWireXcdr2Core.Witness.scalar_error_clone_w"
+  },
+  {
+   "rust": "scalar::EncodedScalar::clone",
+   "theorem": "UpWireXcdr2Core.Headline.encoded_scalar_clone_anchored",
+   "function": "UpWireXcdr2Core.scalar.EncodedScalar.Insts.CoreCloneClone.clone",
+   "spec": "UPProtocol.Wires.writeLE",
+   "witness": "UpWireXcdr2Core.Witness.encoded_scalar_clone_w"
+  }
+ ]
+}
