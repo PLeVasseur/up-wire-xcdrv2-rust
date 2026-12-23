@@ -548,6 +548,13 @@
    "function": "UpWireXcdr2Core.scalar.EncodedScalar.Insts.CoreCloneClone.clone",
    "spec": "UPProtocol.Wires.writeLE",
    "witness": "UpWireXcdr2Core.Witness.encoded_scalar_clone_w"
+  },
+  {
+   "rust": "scalar::Xcdr2Primitive::encode_scalar -> as_bytes -> decode_scalar",
+   "theorem": "UpWireXcdr2Core.Headline.xcdr2_primitive_scalar_roundtrip",
+   "function": "UpWireXcdr2Core.scalar.Xcdr2Primitive.impl.encode_scalar",
+   "spec": "UPProtocol.Wires.readLE",
+   "witness": "UpWireXcdr2Core.Witness.xcdr2_primitive_scalar_roundtrip_w"
   }
  ]
 }

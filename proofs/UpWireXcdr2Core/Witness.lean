@@ -428,4 +428,119 @@ theorem scalar_error_clone_w : type_of% (scalar_error_clone_anchored .LengthMism
 theorem encoded_scalar_clone_w : type_of% (encoded_scalar_clone_anchored element0) :=
   encoded_scalar_clone_anchored element0
 
+/-! ## End-to-end scalar round-trip witnesses (all eleven primitive kinds) -/
+
+theorem legal_i8_w : Legal (absKind .I8) (255#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_u8_w : Legal (absKind .U8) (255#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_i16_w : Legal (absKind .I16) (32768#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_u16_513_w : Legal (absKind .U16) (513#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_u16_max_w : Legal (absKind .U16) (65535#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_i32_w : Legal (absKind .I32) (2147483648#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_u32_w : Legal (absKind .U32) (67305985#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_i64_w : Legal (absKind .I64) (9223372036854775808#u64 : U64).val := by
+  refine ⟨?_, fun h => by cases h⟩
+  simp only [absKind, width]; scalar_tac
+
+theorem legal_u64_w : Legal (absKind .U64) (18446744073709551615#u64 : U64).val := by
+  refine ⟨?_, fun h => by cases h⟩
+  simp only [absKind, width]; scalar_tac
+
+theorem legal_f32_nan_w : Legal (absKind .F32) (2143294004#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_f32_neg_zero_w : Legal (absKind .F32) (2147483648#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_f64_nan_w : Legal (absKind .F64) (9221120315524085914#u64 : U64).val := by
+  refine ⟨?_, fun h => by cases h⟩
+  simp only [absKind, width]; scalar_tac
+
+theorem legal_f64_neg_zero_w : Legal (absKind .F64) (9223372036854775808#u64 : U64).val := by
+  refine ⟨?_, fun h => by cases h⟩
+  simp only [absKind, width]; scalar_tac
+
+theorem legal_boolean_false_w : Legal (absKind .Boolean) (0#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem legal_boolean_true_w : Legal (absKind .Boolean) (1#u64 : U64).val := by
+  unfold Legal absKind width; decide
+
+theorem xcdr2_primitive_scalar_roundtrip_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .U16 513#u64 legal_u16_513_w) :=
+  xcdr2_primitive_scalar_roundtrip .U16 513#u64 legal_u16_513_w
+
+theorem xcdr2_primitive_scalar_roundtrip_bind_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip_bind .U16 513#u64 legal_u16_513_w) :=
+  xcdr2_primitive_scalar_roundtrip_bind .U16 513#u64 legal_u16_513_w
+
+theorem xcdr2_primitive_scalar_roundtrip_i8_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .I8 255#u64 legal_i8_w) :=
+  xcdr2_primitive_scalar_roundtrip .I8 255#u64 legal_i8_w
+
+theorem xcdr2_primitive_scalar_roundtrip_u8_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .U8 255#u64 legal_u8_w) :=
+  xcdr2_primitive_scalar_roundtrip .U8 255#u64 legal_u8_w
+
+theorem xcdr2_primitive_scalar_roundtrip_i16_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .I16 32768#u64 legal_i16_w) :=
+  xcdr2_primitive_scalar_roundtrip .I16 32768#u64 legal_i16_w
+
+theorem xcdr2_primitive_scalar_roundtrip_u16_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .U16 65535#u64 legal_u16_max_w) :=
+  xcdr2_primitive_scalar_roundtrip .U16 65535#u64 legal_u16_max_w
+
+theorem xcdr2_primitive_scalar_roundtrip_i32_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .I32 2147483648#u64 legal_i32_w) :=
+  xcdr2_primitive_scalar_roundtrip .I32 2147483648#u64 legal_i32_w
+
+theorem xcdr2_primitive_scalar_roundtrip_u32_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .U32 67305985#u64 legal_u32_w) :=
+  xcdr2_primitive_scalar_roundtrip .U32 67305985#u64 legal_u32_w
+
+theorem xcdr2_primitive_scalar_roundtrip_i64_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .I64 9223372036854775808#u64 legal_i64_w) :=
+  xcdr2_primitive_scalar_roundtrip .I64 9223372036854775808#u64 legal_i64_w
+
+theorem xcdr2_primitive_scalar_roundtrip_u64_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .U64 18446744073709551615#u64 legal_u64_w) :=
+  xcdr2_primitive_scalar_roundtrip .U64 18446744073709551615#u64 legal_u64_w
+
+theorem xcdr2_primitive_scalar_roundtrip_f32_nan_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .F32 2143294004#u64 legal_f32_nan_w) :=
+  xcdr2_primitive_scalar_roundtrip .F32 2143294004#u64 legal_f32_nan_w
+
+theorem xcdr2_primitive_scalar_roundtrip_f32_neg_zero_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .F32 2147483648#u64 legal_f32_neg_zero_w) :=
+  xcdr2_primitive_scalar_roundtrip .F32 2147483648#u64 legal_f32_neg_zero_w
+
+theorem xcdr2_primitive_scalar_roundtrip_f64_nan_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .F64 9221120315524085914#u64 legal_f64_nan_w) :=
+  xcdr2_primitive_scalar_roundtrip .F64 9221120315524085914#u64 legal_f64_nan_w
+
+theorem xcdr2_primitive_scalar_roundtrip_f64_neg_zero_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .F64 9223372036854775808#u64 legal_f64_neg_zero_w) :=
+  xcdr2_primitive_scalar_roundtrip .F64 9223372036854775808#u64 legal_f64_neg_zero_w
+
+theorem xcdr2_primitive_scalar_roundtrip_boolean_false_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .Boolean 0#u64 legal_boolean_false_w) :=
+  xcdr2_primitive_scalar_roundtrip .Boolean 0#u64 legal_boolean_false_w
+
+theorem xcdr2_primitive_scalar_roundtrip_boolean_true_w :
+    type_of% (xcdr2_primitive_scalar_roundtrip .Boolean 1#u64 legal_boolean_true_w) :=
+  xcdr2_primitive_scalar_roundtrip .Boolean 1#u64 legal_boolean_true_w
+
 end UpWireXcdr2Core.Witness

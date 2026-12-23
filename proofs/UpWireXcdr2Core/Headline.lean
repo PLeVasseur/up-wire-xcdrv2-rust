@@ -472,6 +472,58 @@ theorem xcdr2_primitive_decode_scalar_refines (k : primitive.Xcdr2Primitive) (s 
   | Ok v => exact hr
   | Err e => cases e <;> exact hr
 
+/-- End-to-end scalar round-trip across all eleven primitive kinds: for any legal bit pattern `n`,
+composing the extracted `encode_scalar`, `as_bytes` and `decode_scalar` via `readLE_writeLE`
+returns the exact original bits `n`, with wire octets `writeLE (width (absKind k)) n.val`. -/
+theorem xcdr2_primitive_scalar_roundtrip (k : primitive.Xcdr2Primitive) (n : U64)
+    (hl : Legal (absKind k) n.val) :
+    ∃ e s,
+      scalar.Xcdr2Primitive.impl.encode_scalar k n = ok (.Ok e) ∧
+      scalar.EncodedScalar.impl.as_bytes e = ok s ∧
+      scalar.Xcdr2Primitive.impl.decode_scalar k s = ok (.Ok n) ∧
+      s.length = width (absKind k) ∧
+      absBytes s = writeLE (width (absKind k)) n.val ∧
+      readLE (absBytes s) = n.val := by
+  obtain ⟨r_enc, h_enc, hr_enc⟩ := xcdr2_primitive_encode_scalar_refines k n
+  cases r_enc with
+  | Err err => exact absurd hl hr_enc.1
+  | Ok e =>
+    obtain ⟨_, h_ok, h_wd, h_el⟩ := hr_enc
+    obtain ⟨s, h_bytes, h_abs, h_len⟩ := encoded_scalar_as_bytes_refines e h_ok
+    have h_s_len : s.length = width (absKind k) := by rw [h_len, h_wd]
+    have h_s_bytes : absBytes s = writeLE (width (absKind k)) n.val := by rw [h_abs, h_el]
+    have h_read : readLE (absBytes s) = n.val := by
+      rw [h_s_bytes]
+      exact readLE_writeLE (width (absKind k)) n.val hl.1
+    obtain ⟨r_dec, h_dec, hr_dec⟩ := xcdr2_primitive_decode_scalar_refines k s
+    cases r_dec with
+    | Err err =>
+      cases err with
+      | LengthMismatch => exact absurd h_s_len hr_dec
+      | OutOfRange => exact absurd (h_read ▸ hl) hr_dec.2
+      | KindMismatch => exact hr_dec.elim
+    | Ok v =>
+      have hv : v = n := UScalar.eq_of_val_eq (by rw [hr_dec.2.2, h_read])
+      subst hv
+      exact ⟨e, s, h_enc, h_bytes, h_dec, h_s_len, h_s_bytes, h_read⟩
+
+/-- Monadic pipeline form of `xcdr2_primitive_scalar_roundtrip`: chaining the extracted
+`encode_scalar`, `as_bytes` and `decode_scalar` on any legal bit pattern returns `ok (.Ok n)`. -/
+theorem xcdr2_primitive_scalar_roundtrip_bind (k : primitive.Xcdr2Primitive) (n : U64)
+    (hl : Legal (absKind k) n.val) :
+    (do
+      let enc ← scalar.Xcdr2Primitive.impl.encode_scalar k n
+      match enc with
+      | core.result.Result.Ok e =>
+        let s ← scalar.EncodedScalar.impl.as_bytes e
+        scalar.Xcdr2Primitive.impl.decode_scalar k s
+      | core.result.Result.Err err => ok (core.result.Result.Err err)) =
+      ok (core.result.Result.Ok n) ∧
+    readLE (writeLE (width (absKind k)) n.val) = n.val := by
+  obtain ⟨e, s, h_enc, h_bytes, h_dec, _, h_s_bytes, h_read⟩ :=
+    xcdr2_primitive_scalar_roundtrip k n hl
+  exact ⟨by simp only [h_enc, bind_ok, h_bytes, h_dec], h_s_bytes ▸ h_read⟩
+
 /-- `scalar::Xcdr2Primitive::is_signed` -/
 theorem xcdr2_primitive_is_signed_refines (k : primitive.Xcdr2Primitive) :
     ∃ r, scalar.Xcdr2Primitive.impl.is_signed k = ok r ∧

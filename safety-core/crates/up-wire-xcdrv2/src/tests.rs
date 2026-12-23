@@ -365,3 +365,234 @@ fn equality_is_value_identity() -> Outcome {
     assert_ne!(Xcdr2Encoded::new(2), Xcdr2Encoded::new(1));
     Ok(())
 }
+
+#[test]
+fn scalar_roundtrip_preserves_signed_zero_and_nan_payload_bits() -> Outcome {
+    let f32_cases: [(u32, [u8; 4]); 7] = [
+        (0.0_f32.to_bits(), [0x00, 0x00, 0x00, 0x00]),
+        ((-0.0_f32).to_bits(), [0x00, 0x00, 0x00, 0x80]),
+        (0x7fc0_1234, [0x34, 0x12, 0xc0, 0x7f]),
+        (0xffc0_cafe, [0xfe, 0xca, 0xc0, 0xff]),
+        (0x7f80_0001, [0x01, 0x00, 0x80, 0x7f]),
+        (0xff80_5a5a, [0x5a, 0x5a, 0x80, 0xff]),
+        (0x0000_0001, [0x01, 0x00, 0x00, 0x00]),
+    ];
+    for (bits, expected_le) in f32_cases {
+        let wide = u64::from(bits);
+        let encoded = Xcdr2Primitive::F32
+            .encode_scalar(wide)
+            .map_err(|_| "f32 bits refused")?;
+        assert_eq!(encoded.as_bytes(), expected_le);
+        assert_eq!(
+            Xcdr2Primitive::F32.decode_scalar(encoded.as_bytes()),
+            Ok(wide)
+        );
+    }
+    let pos_zero_f32 = Xcdr2Primitive::F32
+        .encode_scalar(u64::from(0.0_f32.to_bits()))
+        .map_err(|_| "f32 +0.0 refused")?;
+    let neg_zero_f32 = Xcdr2Primitive::F32
+        .encode_scalar(u64::from((-0.0_f32).to_bits()))
+        .map_err(|_| "f32 -0.0 refused")?;
+    assert_ne!(pos_zero_f32.as_bytes(), neg_zero_f32.as_bytes());
+    assert_eq!(
+        Xcdr2Primitive::F32.encode_scalar(0x1_0000_0000),
+        Err(ScalarError::OutOfRange)
+    );
+
+    let f64_cases: [(u64, [u8; 8]); 7] = [
+        (
+            0.0_f64.to_bits(),
+            [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+        ),
+        (
+            (-0.0_f64).to_bits(),
+            [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80],
+        ),
+        (
+            0x7ff8_0012_3456_789a,
+            [0x9a, 0x78, 0x56, 0x34, 0x12, 0x00, 0xf8, 0x7f],
+        ),
+        (
+            0xfff8_fedc_ba98_7654,
+            [0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe, 0xf8, 0xff],
+        ),
+        (
+            0x7ff0_0000_0000_0001,
+            [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x7f],
+        ),
+        (
+            0xfff0_0000_0000_a55a,
+            [0x5a, 0xa5, 0x00, 0x00, 0x00, 0x00, 0xf0, 0xff],
+        ),
+        (
+            0x0000_0000_0000_0001,
+            [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+        ),
+    ];
+    for (bits, expected_le) in f64_cases {
+        let encoded = Xcdr2Primitive::F64
+            .encode_scalar(bits)
+            .map_err(|_| "f64 bits refused")?;
+        assert_eq!(encoded.as_bytes(), expected_le);
+        assert_eq!(
+            Xcdr2Primitive::F64.decode_scalar(encoded.as_bytes()),
+            Ok(bits)
+        );
+    }
+    let pos_zero_f64 = Xcdr2Primitive::F64
+        .encode_scalar(0.0_f64.to_bits())
+        .map_err(|_| "f64 +0.0 refused")?;
+    let neg_zero_f64 = Xcdr2Primitive::F64
+        .encode_scalar((-0.0_f64).to_bits())
+        .map_err(|_| "f64 -0.0 refused")?;
+    assert_ne!(pos_zero_f64.as_bytes(), neg_zero_f64.as_bytes());
+    Ok(())
+}
+
+#[test]
+fn scalar_roundtrip_covers_all_eleven_kinds_limits_and_endianness() -> Outcome {
+    let raw_cases: [(Xcdr2Primitive, u64, &[u8]); 14] = [
+        (Xcdr2Primitive::I8, u64::from(i8::MIN as u8), &[0x80]),
+        (Xcdr2Primitive::I8, u64::from(i8::MAX as u8), &[0x7f]),
+        (Xcdr2Primitive::U8, u64::from(u8::MIN), &[0x00]),
+        (Xcdr2Primitive::U8, u64::from(u8::MAX), &[0xff]),
+        (
+            Xcdr2Primitive::I16,
+            u64::from(i16::MIN as u16),
+            &[0x00, 0x80],
+        ),
+        (
+            Xcdr2Primitive::I16,
+            u64::from(i16::MAX as u16),
+            &[0xff, 0x7f],
+        ),
+        (Xcdr2Primitive::U16, 0x0201, &[0x01, 0x02]),
+        (
+            Xcdr2Primitive::I32,
+            u64::from(i32::MIN as u32),
+            &[0x00, 0x00, 0x00, 0x80],
+        ),
+        (Xcdr2Primitive::U32, 0x0403_0201, &[0x01, 0x02, 0x03, 0x04]),
+        (
+            Xcdr2Primitive::I64,
+            i64::MIN as u64,
+            &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80],
+        ),
+        (
+            Xcdr2Primitive::U64,
+            0x0807_0605_0403_0201,
+            &[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],
+        ),
+        (Xcdr2Primitive::F32, 0x3f80_0102, &[0x02, 0x01, 0x80, 0x3f]),
+        (
+            Xcdr2Primitive::F64,
+            0x3ff0_0102_0304_0506,
+            &[0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0xf0, 0x3f],
+        ),
+        (Xcdr2Primitive::Boolean, 1, &[0x01]),
+    ];
+    for (kind, bits, expected_le) in raw_cases {
+        let encoded = kind
+            .encode_scalar(bits)
+            .map_err(|_| "legal scalar refused")?;
+        assert_eq!(encoded.as_bytes(), expected_le);
+        assert_eq!(kind.decode_scalar(encoded.as_bytes()), Ok(bits));
+    }
+
+    let signed_limits: [(Xcdr2Primitive, usize, i64, i64); 4] = [
+        (
+            Xcdr2Primitive::I8,
+            1,
+            i64::from(i8::MIN),
+            i64::from(i8::MAX),
+        ),
+        (
+            Xcdr2Primitive::I16,
+            2,
+            i64::from(i16::MIN),
+            i64::from(i16::MAX),
+        ),
+        (
+            Xcdr2Primitive::I32,
+            4,
+            i64::from(i32::MIN),
+            i64::from(i32::MAX),
+        ),
+        (Xcdr2Primitive::I64, 8, i64::MIN, i64::MAX),
+    ];
+    for (kind, width, min, max) in signed_limits {
+        for value in [min, -1, 0, 1, max] {
+            let encoded = kind
+                .encode_signed(value)
+                .map_err(|_| "signed limit refused")?;
+            let expected = value.to_le_bytes();
+            let expected_slice = expected.get(..width).ok_or("width")?;
+            assert_eq!(encoded.as_bytes(), expected_slice);
+            assert_eq!(kind.decode_signed(encoded.as_bytes()), Ok(value));
+        }
+        if let Some(below) = min.checked_sub(1) {
+            assert_eq!(kind.encode_signed(below), Err(ScalarError::OutOfRange));
+        }
+        if let Some(above) = max.checked_add(1) {
+            assert_eq!(kind.encode_signed(above), Err(ScalarError::OutOfRange));
+        }
+    }
+
+    let unsigned_limits: [(Xcdr2Primitive, usize, u64); 4] = [
+        (Xcdr2Primitive::U8, 1, u64::from(u8::MAX)),
+        (Xcdr2Primitive::U16, 2, u64::from(u16::MAX)),
+        (Xcdr2Primitive::U32, 4, u64::from(u32::MAX)),
+        (Xcdr2Primitive::U64, 8, u64::MAX),
+    ];
+    for (kind, width, max) in unsigned_limits {
+        for value in [0, 1, max] {
+            let encoded = kind
+                .encode_unsigned(value)
+                .map_err(|_| "unsigned limit refused")?;
+            let expected = value.to_le_bytes();
+            let expected_slice = expected.get(..width).ok_or("width")?;
+            assert_eq!(encoded.as_bytes(), expected_slice);
+            assert_eq!(kind.decode_unsigned(encoded.as_bytes()), Ok(value));
+        }
+        if let Some(above) = max.checked_add(1) {
+            assert_eq!(kind.encode_unsigned(above), Err(ScalarError::OutOfRange));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn scalar_refuses_invalid_boolean_wrong_widths_and_truncation() -> Outcome {
+    for bad_bool in [2u64, 3, 0x80, 0xff, u64::MAX] {
+        assert_eq!(
+            Xcdr2Primitive::Boolean.encode_scalar(bad_bool),
+            Err(ScalarError::OutOfRange)
+        );
+    }
+    for bad_octet in [2u8, 3, 0x80, 0xff] {
+        assert_eq!(
+            Xcdr2Primitive::Boolean.decode_scalar(&[bad_octet]),
+            Err(ScalarError::OutOfRange)
+        );
+    }
+
+    let oversized = [0u8; 9];
+    for (kind, width, top, _) in ALL {
+        let encoded = kind.encode_scalar(top).map_err(|_| "legal top refused")?;
+        let full = encoded.as_bytes();
+        // Every truncated prefix from 0 up to width - 1 is refused.
+        for short_len in 0..width {
+            let short = full.get(..short_len).ok_or("short")?;
+            assert_eq!(kind.decode_scalar(short), Err(ScalarError::LengthMismatch));
+        }
+        // Every wider slice (including 9 bytes for 8-byte primitives) is refused.
+        let longer_len = width.checked_add(1).ok_or("overflow")?;
+        let too_long = oversized.get(..longer_len).ok_or("oversized")?;
+        assert_eq!(
+            kind.decode_scalar(too_long),
+            Err(ScalarError::LengthMismatch)
+        );
+    }
+    Ok(())
+}
