@@ -230,6 +230,7 @@ fn drt_corpus_and_comparator_negative_control() -> Result<(), String> {
 }
 
 #[test]
+#[ignore = "needs Lean oracle"]
 fn drt_live_rust_vs_lean_oracle() -> Result<(), String> {
     let oracle = default_oracle_path();
     let required = std::env::var("UP_WIRE_XCDRV2_DRT_REQUIRE")
@@ -243,7 +244,10 @@ fn drt_live_rust_vs_lean_oracle() -> Result<(), String> {
                 oracle.display()
             ));
         }
-        return Ok(());
+        return Err(format!(
+            "Lean oracle binary is missing at {} (build proofs/ up-wire-xcdrv2-drt or set UP_WIRE_XCDRV2_DRT_BIN)",
+            oracle.display()
+        ));
     }
 
     let (report, live_neg) = run_full_drt(&oracle, DEFAULT_SEED)?;

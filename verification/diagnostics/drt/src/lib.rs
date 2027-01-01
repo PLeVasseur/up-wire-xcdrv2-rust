@@ -188,10 +188,16 @@ impl Rng {
     }
 
     fn pick_valid_value(&mut self, spec: &FieldSpec) -> Result<Vec<u8>, String> {
+        const MAX_GENERATED_VALUE_BYTES: u64 = 1024;
         let sz = spec
             .as_field()
             .size()
             .ok_or_else(|| "expected sized field for value generation".to_owned())?;
+        if sz > MAX_GENERATED_VALUE_BYTES {
+            return Err(format!(
+                "field size {sz} exceeds DRT value generation bound {MAX_GENERATED_VALUE_BYTES}"
+            ));
+        }
         let len = usize::try_from(sz).map_err(|_| "field size exceeds usize".to_owned())?;
         let mut out = Vec::with_capacity(len);
         if spec.kind == Xcdr2Primitive::Boolean {
@@ -2892,4 +2898,26 @@ pub fn run_full_drt(oracle_bin: &Path, seed: u64) -> Result<(DrtReport, usize), 
     }
     let live_neg = verify_live_oracle_negative_controls(oracle_bin)?;
     Ok((report, live_neg))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FieldSpec, Rng, TOTAL_VECTORS, Xcdr2Primitive, generate_corpus};
+
+    #[test]
+    fn pick_valid_value_rejects_huge_field_without_allocating() -> Result<(), String> {
+        let mut rng = Rng::new(0xDEAD_BEEF_0123_4567);
+        let huge = FieldSpec::array(b"huge", Xcdr2Primitive::U8, &[0x8000_0000]);
+        if rng.pick_valid_value(&huge).is_ok() {
+            return Err("expected pick_valid_value to reject 2 GiB field".to_owned());
+        }
+        let corpus = generate_corpus(0xDEAD_BEEF_0123_4567)?;
+        if corpus.len() != TOTAL_VECTORS {
+            return Err(format!(
+                "expected {TOTAL_VECTORS} vectors for alternate seed, got {}",
+                corpus.len()
+            ));
+        }
+        Ok(())
+    }
 }
