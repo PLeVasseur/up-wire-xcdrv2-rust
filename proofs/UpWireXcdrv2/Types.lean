@@ -22,14 +22,14 @@ set_option maxRecDepth 2048
 namespace UpWireXcdr2Core
 
 /-- [up_core::frame::WireFormatId]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/frame.rs', lines 64:0-64:23
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/frame.rs', lines 65:0-65:23
     Name pattern: [up_core::frame::WireFormatId]
     Visibility: public -/
 @[reducible, rust_type "up_core::frame::WireFormatId"]
 def up_core.frame.WireFormatId := Std.U16
 
 /-- [up_core::status::UCode]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 122:0-122:14
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 122:0-122:14
     Name pattern: [up_core::status::UCode]
     Visibility: public -/
 @[discriminant isize, rust_type "up_core::status::UCode"]
@@ -53,7 +53,7 @@ inductive up_core.status.UCode where
 | Unauthenticated : up_core.status.UCode
 
 /-- [up_core::status::UStatusCode]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 358:0-358:22
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 358:0-358:22
     Name pattern: [up_core::status::UStatusCode]
     Visibility: public -/
 @[rust_type "up_core::status::UStatusCode"]
@@ -61,7 +61,7 @@ structure up_core.status.UStatusCode where
   raw : Std.I32
 
 /-- Trait declaration: [up_core::wire::WireCodec]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/wire.rs', lines 65:0-65:19
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/wire.rs', lines 68:0-68:19
     Name pattern: [up_core::wire::WireCodec]
     Visibility: public -/
 @[rust_trait "up_core::wire::WireCodec"]

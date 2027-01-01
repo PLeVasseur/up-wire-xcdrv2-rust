@@ -16,7 +16,7 @@ exists yet.
 
 | Path | Contents |
 |---|---|
-| `safety-core/` | Cargo workspace with `up-wire-xcdrv2`: Rust Edition 2021, MSRV 1.88, `#![no_std]`, `#![forbid(unsafe_code)]`, zero third-party dependencies (depends only on pinned `up-core`), its own `Cargo.lock`. Allocation-free XCDR2 primitives, bounds, encoding, decoding, and `up_core::WireCodec` adapter. |
+| `safety-core/` | Cargo workspace with `up-wire-xcdrv2`: Rust Edition 2021, MSRV 1.89, `#![no_std]`, `#![forbid(unsafe_code)]`, zero third-party dependencies (depends only on pinned `up-core`), its own `Cargo.lock`. Allocation-free XCDR2 primitives, bounds, encoding, decoding, and `up_core::WireCodec` adapter. |
 | `proofs/` | Lean 4 refinement proofs of the Charon/Aeneas extraction of `safety-core` against `up-spec-lean4` pinned in `proofs/SPEC_PIN.json` (`v0.12.1`), plus the standalone `up-wire-xcdrv2-drt` Lean 4 DRT oracle (`proofs/drt/Drt.lean`, outside `UpWireXcdr2CoreAllProofs`). |
 | `verification/` | Bare-metal ELF probe (`up_audit_entry`) and QEMU smoke (`up_smoke`) sources (`verification/elf/`), and the standalone Rust-vs-Lean DRT diagnostic lane (`verification/diagnostics/drt/`). |
 | `deny.toml` | `cargo-deny` policy (Apache-2.0 / MIT / BSD licenses, pinned `PLeVasseur/up-rust` git source only). |
@@ -30,6 +30,6 @@ Verification uses stock Cargo (`fmt`, `clippy --all-targets -D warnings` with an
 (`SPEC_PIN.json` verification, `lake --no-cache --wfail build`, `up-lean-check`, `nanoda_bin`
 with `unpermitted_axiom_hard_error: true`, and `lake check --from-export --paranoid` across 6
 kernels), and live Rust-vs-Lean DRT (`lake --no-cache --wfail build up-wire-xcdrv2-drt` +
-`UP_WIRE_XCDRV2_DRT_REQUIRE=1 cargo +1.88.0 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked`,
+`UP_WIRE_XCDRV2_DRT_REQUIRE=1 cargo +1.100.1 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked`,
 660 deterministic vectors plus comparator and live-oracle negative controls). See
 `.github/workflows/ci.yml`.

@@ -34,7 +34,7 @@ def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
 }
 
 /-- [up_core::status::{up_core::status::UCode}::to_i32]:
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 166:4-166:36
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 166:4-166:36
     Name pattern: [up_core::status::{up_core::status::UCode}::to_i32]
     Visibility: public -/
 @[rust_fun "up_core::status::{up_core::status::UCode}::to_i32"]
@@ -60,7 +60,7 @@ def up_core.status.UCode.impl.to_i32
   | up_core.status.UCode.Unauthenticated => ok 16#i32
 
 /-- [up_core::status::{up_core::status::UStatusCode}::from_code]:
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 406:4-406:47
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 406:4-406:47
     Name pattern: [up_core::status::{up_core::status::UStatusCode}::from_code]
     Visibility: public -/
 @[rust_fun "up_core::status::{up_core::status::UStatusCode}::from_code"]
@@ -70,7 +70,7 @@ def up_core.status.UStatusCode.impl.from_code
   ok { raw := i }
 
 /-- [up_core::status::{up_core::status::UStatusCode}::INVALID_ARGUMENT]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 370:4-370:36
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 370:4-370:36
     Name pattern: [up_core::status::{up_core::status::UStatusCode}::INVALID_ARGUMENT]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
@@ -81,7 +81,7 @@ def up_core.status.UStatusCode.impl.INVALID_ARGUMENT
     up_core.status.UCode.InvalidArgument
 
 /-- [up_core::status::{up_core::status::UStatusCode}::OUT_OF_RANGE]
-    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 386:4-386:32
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/49c07c4/safety-core/crates/up-core/src/status.rs', lines 386:4-386:32
     Name pattern: [up_core::status::{up_core::status::UStatusCode}::OUT_OF_RANGE]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
