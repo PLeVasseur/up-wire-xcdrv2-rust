@@ -3,9 +3,11 @@ import UpWireXcdr2Core.Encode
 
 /-!
 # `up_wire_xcdrv2::codec` decoding refines `delimiter`, `trailer`, `structural`, `scan`,
-# `extract` and `decode`, and setup refines `ready`
+# `extract` and `decode` with canonical options and zero padding
 
-A wire's endpoint is `single w limit`: its reader is the only approved writer. The decoder
+A wire's endpoint is `single w limit`: its reader is the only approved writer. In addition to the
+spec's structural checks and Boolean scan, the decoder enforces canonical encapsulation options
+(`frame[2] = 0`, `frame[3] < 4`) and zero alignment-gap and trailing padding octets. The decoder
 returns the body bound to its declaration (`BodyOK`); `member` and `next_member` cut each member
 view from it, which is `materialize` for a single writer (there is no missing suffix, so no
 defaults are synthesised).
@@ -15,9 +17,6 @@ open Aeneas Aeneas.Std Result
 open UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unnecessarySimpa false
 
 /-- The endpoint whose reader is its only approved writer. -/
 def single (s : Schema) (limit : Nat) : Endpoint := ⟨s, [], limit⟩
@@ -69,27 +68,102 @@ theorem decode_single (s : Schema) (limit : Nat) (hv : validSchema limit s = tru
     have n4 : ¬ (bs.length % 4 ≠ 0) := fun h => h h4
     have n5 : ¬ (bodyLength 8 s ≠ delimiter bs) := fun h => h h5
     simp only [ite_eq_right h1, ite_eq_right n2, ite_eq_right n3, ite_eq_right n4,
-      ite_eq_right n5, decide_eq_true h5, h6, guard, ↓reduceIte, Option.bind_some,
-      materialize_self]
+      ite_eq_right n5, decide_eq_true h5, h6, guard, ↓reduceIte]
     simp [h6, materialize_self]
   · simp_all
 
-/-- The refusal `decode` reports for a single-writer endpoint: the first failing rung of
-`structural`, then the Boolean `scan`. Stated in the spec's vocabulary only. -/
+/-! ## Canonical encapsulation options and zero padding -/
+
+/-- Canonical encapsulation options: byte 2 is zero and the upper six bits of byte 3 are zero. -/
+def canonicalOptions (bs : Bytes) : Prop :=
+  ((bs.drop 2).headD 0) = 0 ∧ ((bs.drop 3).headD 0).toNat < 4
+
+instance (bs : Bytes) : Decidable (canonicalOptions bs) := by
+  unfold canonicalOptions
+  infer_instance
+
+/-- All trailing padding octets after the declared body are zero. -/
+def zeroTrailer (bs : Bytes) : Bool :=
+  (bs.drop (8 + delimiter bs)).all (fun b => b == 0)
+
+/-- All internal alignment-gap octets before each member are zero. -/
+def zeroGaps (p : Nat) : Schema → Bytes → Bool
+  | [], _ => true
+  | f :: fs, bs =>
+    let step := gap p f + size f
+    (bs.take (gap p f)).all (fun b => b == 0) &&
+      zeroGaps (p + step) fs (bs.drop step)
+
+/-- Per-member body scan refusal: nonzero alignment gap (`NonZeroPadding`) before Boolean check
+(`InvalidBoolean`). -/
+def scanRefusal (p : Nat) : Schema → Bytes → Option codec.Xcdr2Error
+  | [], _ => none
+  | f :: fs, bs =>
+    let step := gap p f + size f
+    if (bs.take (gap p f)).all (fun b => b == 0) = false then some .NonZeroPadding
+    else if (decide (f.kind ≠ .boolean) || boolRun (size f) (bs.drop (gap p f))) = false then
+      some .InvalidBoolean
+    else scanRefusal (p + step) fs (bs.drop step)
+
+theorem scanRefusal_cons (p : Nat) (f : Field) (fs : Schema) (bs : Bytes) :
+    scanRefusal p (f :: fs) bs =
+      (scanRefusal p [f] bs).or
+        (scanRefusal (p + (gap p f + size f)) fs (bs.drop (gap p f + size f))) := by
+  simp only [scanRefusal]
+  split_ifs <;> simp
+
+theorem scanRefusal_none : ∀ (p : Nat) (s : Schema) (bs : Bytes),
+    scanRefusal p s bs = none ↔ zeroGaps p s bs = true ∧ scan p s bs = true
+  | _, [], _ => by simp [scanRefusal, zeroGaps, scan]
+  | p, f :: fs, bs => by
+    rw [scanRefusal, zeroGaps, scan]
+    cases hg : (bs.take (gap p f)).all (fun b => b == 0) <;>
+      cases hb : (decide (f.kind ≠ .boolean) || boolRun (size f) (bs.drop (gap p f))) <;>
+      simp [scanRefusal_none]
+
+/-- The refusal `decode` reports for a single-writer endpoint: structural checks (with canonical
+options), zero trailing padding, then member-by-member alignment gaps and Boolean scan. -/
 def decodeRefusal (s : Schema) (bs : Bytes) : Option codec.Xcdr2Error :=
   if bs.length < 8 then some .Truncated
-  else if bs.take 2 ≠ [0, 9] then some .Encapsulation
+  else if bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs then some .Encapsulation
   else if bs.length ≠ 8 + delimiter bs + trailer bs then some .LengthMismatch
   else if bs.length % 4 ≠ 0 then some .Misaligned
   else if bodyLength 8 s ≠ delimiter bs then some .UnknownWriter
-  else if scan 8 s (bodyBytes bs) = true then none
-  else some .InvalidBoolean
+  else if zeroTrailer bs = false then some .NonZeroPadding
+  else scanRefusal 8 s (bodyBytes bs)
 
-/-- With `validSchema`, `decode` succeeds exactly when there is no refusal. -/
+/-- With `validSchema`, `decodeRefusal` is absent iff the frame is canonical and `decode` accepts it. -/
 theorem decodeRefusal_none (s : Schema) (limit : Nat) (hv : validSchema limit s = true)
-    (bs : Bytes) : decodeRefusal s bs = none ↔ decode (single s limit) bs ≠ none := by
+    (bs : Bytes) :
+    decodeRefusal s bs = none ↔
+      canonicalOptions bs ∧ zeroTrailer bs = true ∧ zeroGaps 8 s (bodyBytes bs) = true ∧
+      decode (single s limit) bs ≠ none := by
   rw [decode_single s limit hv, decodeRefusal]
-  split_ifs <;> simp
+  by_cases h1 : bs.length < 8
+  · rw [ite_eq_left h1, ite_eq_left h1]; simp
+  rw [ite_eq_right h1, ite_eq_right h1]
+  by_cases h2 : bs.take 2 ≠ [0, 9]
+  · rw [ite_eq_left (Or.inl h2), ite_eq_left h2]; simp
+  rw [ite_eq_right h2]
+  by_cases hc : canonicalOptions bs
+  swap
+  · rw [ite_eq_left (Or.inr hc)]; simp [hc]
+  have hnc : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs) := fun h => h.elim h2 (· hc)
+  rw [ite_eq_right hnc]
+  by_cases h3 : bs.length ≠ 8 + delimiter bs + trailer bs
+  · rw [ite_eq_left h3, ite_eq_left h3]; simp
+  rw [ite_eq_right h3, ite_eq_right h3]
+  by_cases h4 : bs.length % 4 ≠ 0
+  · rw [ite_eq_left h4, ite_eq_left h4]; simp
+  rw [ite_eq_right h4, ite_eq_right h4]
+  by_cases h5 : bodyLength 8 s ≠ delimiter bs
+  · rw [ite_eq_left h5, ite_eq_left h5]; simp
+  rw [ite_eq_right h5, ite_eq_right h5]
+  cases ht : zeroTrailer bs with
+  | false => simp
+  | true =>
+    simp only [Bool.true_eq_false, ↓reduceIte, hc, true_and, scanRefusal_none]
+    cases scan 8 s (bodyBytes bs) <;> simp
 
 section refusal
 variable {s : Schema} {bs : Bytes}
@@ -97,33 +171,46 @@ variable {s : Schema} {bs : Bytes}
 theorem refusal_truncated (h1 : bs.length < 8) : decodeRefusal s bs = some .Truncated := by
   rw [decodeRefusal, ite_eq_left h1]
 
-theorem refusal_encapsulation (h1 : ¬ bs.length < 8) (h2 : bs.take 2 ≠ [0, 9]) :
+theorem refusal_encapsulation (h1 : ¬ bs.length < 8)
+    (h2 : bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs) :
     decodeRefusal s bs = some .Encapsulation := by
   rw [decodeRefusal, ite_eq_right h1, ite_eq_left h2]
 
-theorem refusal_length (h1 : ¬ bs.length < 8) (h2 : ¬ bs.take 2 ≠ [0, 9])
+theorem refusal_length (h1 : ¬ bs.length < 8)
+    (h2 : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs))
     (h3 : bs.length ≠ 8 + delimiter bs + trailer bs) :
     decodeRefusal s bs = some .LengthMismatch := by
   rw [decodeRefusal, ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
 
-theorem refusal_misaligned (h1 : ¬ bs.length < 8) (h2 : ¬ bs.take 2 ≠ [0, 9])
+theorem refusal_misaligned (h1 : ¬ bs.length < 8)
+    (h2 : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs))
     (h3 : ¬ bs.length ≠ 8 + delimiter bs + trailer bs) (h4 : bs.length % 4 ≠ 0) :
     decodeRefusal s bs = some .Misaligned := by
   rw [decodeRefusal, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]
 
-theorem refusal_unknown (h1 : ¬ bs.length < 8) (h2 : ¬ bs.take 2 ≠ [0, 9])
+theorem refusal_unknown (h1 : ¬ bs.length < 8)
+    (h2 : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs))
     (h3 : ¬ bs.length ≠ 8 + delimiter bs + trailer bs) (h4 : ¬ bs.length % 4 ≠ 0)
     (h5 : bodyLength 8 s ≠ delimiter bs) :
     decodeRefusal s bs = some .UnknownWriter := by
   rw [decodeRefusal, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
     ite_eq_left h5]
 
-theorem refusal_scan (h1 : ¬ bs.length < 8) (h2 : ¬ bs.take 2 ≠ [0, 9])
+theorem refusal_trailer (h1 : ¬ bs.length < 8)
+    (h2 : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs))
     (h3 : ¬ bs.length ≠ 8 + delimiter bs + trailer bs) (h4 : ¬ bs.length % 4 ≠ 0)
-    (h5 : ¬ bodyLength 8 s ≠ delimiter bs) :
-    decodeRefusal s bs = if scan 8 s (bodyBytes bs) = true then none else some .InvalidBoolean := by
+    (h5 : ¬ bodyLength 8 s ≠ delimiter bs) (h6 : zeroTrailer bs = false) :
+    decodeRefusal s bs = some .NonZeroPadding := by
   rw [decodeRefusal, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
-    ite_eq_right h5]
+    ite_eq_right h5, ite_eq_left h6]
+
+theorem refusal_scan (h1 : ¬ bs.length < 8)
+    (h2 : ¬ (bs.take 2 ≠ [0, 9] ∨ ¬ canonicalOptions bs))
+    (h3 : ¬ bs.length ≠ 8 + delimiter bs + trailer bs) (h4 : ¬ bs.length % 4 ≠ 0)
+    (h5 : ¬ bodyLength 8 s ≠ delimiter bs) (h6 : ¬ zeroTrailer bs = false) :
+    decodeRefusal s bs = scanRefusal 8 s (bodyBytes bs) := by
+  rw [decodeRefusal, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+    ite_eq_right h5, ite_eq_right h6]
 
 end refusal
 
@@ -207,7 +294,7 @@ theorem delimiter_spec (frame : Slice U8) (h : 8 ≤ frame.length) :
   · ring
   · omega
 
-/-! ## Boolean scan -/
+/-! ## Body scan (alignment gaps and Boolean octets) -/
 
 theorem boolRun_eq : ∀ (n : Nat) (l : Bytes), n ≤ l.length →
     boolRun n l = (l.take n).all (fun b => b == 0 || b == 1)
@@ -233,21 +320,45 @@ theorem get_range_ex {α} (s : Slice α) (a b : Usize) (hab : a.val ≤ b.val) (
       { start := a, «end» := b } = ok (some v) ∧ v.val = s.val.slice a.val b.val :=
   ⟨_, get_range_spec s a b hab hb, by simp⟩
 
-theorem scan_cons (p : Nat) (f : Field) (fs : Schema) (bs : Bytes) :
-    scan p (f :: fs) bs = ((decide (f.kind ≠ .boolean) || boolRun (size f) (bs.drop (gap p f))) &&
-      scan (p + (gap p f + size f)) fs (bs.drop (gap p f + size f))) := rfl
+theorem get_range_from_ex {α} (s : Slice α) (a : Usize) (ha : a.val ≤ s.length) :
+    ∃ v : Slice α, core.slice.Slice.get (core.slice.index.SliceIndexRangeFromUsizeSlice α) s
+      { start := a } = ok (some v) ∧ v.val = s.val.drop a.val := by
+  refine ⟨s.drop a, ?_, by simp [Slice.drop]⟩
+  change core.slice.index.SliceIndexRangeFromUsizeSlice.get { start := a } s = _
+  unfold core.slice.index.SliceIndexRangeFromUsizeSlice.get
+  rw [ite_eq_left ha]
 
-/-- `BooleanScan::step` checks one member with `scan` and moves the cursor past it. -/
+theorem u64_to_usize_small_spec (x : U64) (h : x.val < 2 ^ 32) :
+    primitive.u64_to_usize x ⦃ r => ∃ u, r = some u ∧ u.val = x.val ⦄ := by
+  apply WP.spec_mono (u64_to_usize_spec x)
+  intro r hr
+  cases r with
+  | none =>
+    have := usize_size_ge
+    have := usize_max_eq
+    omega
+  | some u => exact ⟨u, rfl, hr⟩
+
+theorem u64_to_usize_le_spec (x : U64) {n : Nat} (h : x.val ≤ n) (hn : n ≤ Usize.max) :
+    primitive.u64_to_usize x ⦃ r => ∃ u, r = some u ∧ u.val = x.val ⦄ := by
+  apply WP.spec_mono (u64_to_usize_spec x)
+  intro r hr
+  cases r with
+  | none => omega
+  | some u => exact ⟨u, rfl, hr⟩
+
+/-- `BodyScan::step` checks one member's zero alignment gap and (for Boolean) valid octets,
+advancing the cursor past the member. -/
 theorem scan_step_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) (i : Usize) (c : U64)
     (hin : i.val < fields.val.length) (hsz : Sized (absField fields.val[i.val]))
     (hc : c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) < 2 ^ 32)
     (hb : c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) ≤ body.length) :
-    codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step ⟨fields, body⟩ i c ⦃ r =>
-      if scan (8 + c.val) (absSchema [fields.val[i.val]]) ((absBytes body).drop c.val) = true
-      then ∃ d, r = .Ok d ∧
-        d.val = c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]])
-      else r = .Err .InvalidBoolean ⦄ := by
-  unfold codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
+    codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step ⟨fields, body⟩ i c ⦃ r =>
+      match scanRefusal (8 + c.val) (absSchema [fields.val[i.val]]) ((absBytes body).drop c.val) with
+      | none => ∃ d, r = .Ok d ∧
+          d.val = c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]])
+      | some e => r = .Err e ⦄ := by
+  unfold codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
   rw [get_usize_eq, List.getElem?_eq_getElem hin]
   simp only [bind_ok]
   set f := fields.val[i.val]
@@ -255,11 +366,15 @@ theorem scan_step_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) (
       gap (8 + c.val) (absField f) + size (absField f) := by
     simp only [absSchema, List.map_cons, List.map_nil, bodyLength]; omega
   rw [hone] at hc hb ⊢
-  have hsc : scan (8 + c.val) (absSchema [f]) ((absBytes body).drop c.val) =
-      (decide ((absField f).kind ≠ .boolean) || boolRun (size (absField f))
-        (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f)))) := by
-    simp only [absSchema, List.map_cons, List.map_nil, scan_cons, scan, Bool.and_true]
-  rw [hsc]
+  have hsr : scanRefusal (8 + c.val) (absSchema [f]) ((absBytes body).drop c.val) =
+      if (((absBytes body).drop c.val).take (gap (8 + c.val) (absField f))).all (fun b => b == 0) =
+          false then some .NonZeroPadding
+      else if (decide ((absField f).kind ≠ .boolean) || boolRun (size (absField f))
+          (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f)))) = false then
+        some .InvalidBoolean
+      else none := by
+    simp only [absSchema, List.map_cons, List.map_nil, scanRefusal]
+  rw [hsr]
   step with placement_spec as ⟨o, ho⟩
   cases o with
   | none => exfalso; exact ho ⟨by omega, hsz⟩
@@ -268,58 +383,76 @@ theorem scan_step_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) (
     obtain ⟨_, _, ha, hbv⟩ := ho
     simp only [uncurry_apply_pair]
     have hbd : b.val = c.val + (gap (8 + c.val) (absField f) + size (absField f)) := by omega
-    cases hk : f.kind
-    case Boolean =>
-      have hab : (UScalar.cast .Usize a).val ≤ (UScalar.cast .Usize b).val := by
-        rw [cast_usize_small a (by omega), cast_usize_small b (by omega)]; omega
-      have hbl : (UScalar.cast .Usize b).val ≤ body.length := by
-        rw [cast_usize_small b (by omega)]; omega
-      simp only [lift, bind_ok]
-      rw [get_range_spec body _ _ hab hbl]
-      simp only [bind_ok]
-      apply WP.spec_bind (boolean_octets_spec _)
-      intro r hr
-      subst hr
-      have hsl : absBytes (Slice.from (body.val.slice (UScalar.cast .Usize a).val
-          (UScalar.cast .Usize b).val) (by scalar_tac)) =
-          (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))).take
-            (size (absField f)) := by
-        simp only [absBytes, Slice.from_val, octets_slice, cast_usize_small a (by omega),
-          cast_usize_small b (by omega), List.drop_drop]
-        congr 1
-        all_goals first | omega | congr 1
-      have hbk : (absField f).kind = .boolean := by simp [absField, absKind, hk]
-      have hlen : size (absField f) ≤ (((absBytes body).drop c.val).drop
-          (gap (8 + c.val) (absField f))).length := by
-        rw [List.length_drop, List.length_drop, absBytes_length]; omega
-      rw [hsl, hbk, ← boolRun_eq _ _ hlen]
-      simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_or]
-      by_cases hrun : boolRun (size (absField f))
-          (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))) = true
-      · simp only [hrun, ↓reduceIte, WP.spec_ok]
+    apply WP.spec_bind (u64_to_usize_small_spec c (by omega))
+    rintro _ ⟨cu, rfl, hcu⟩
+    apply WP.spec_bind (u64_to_usize_small_spec a (by omega))
+    rintro _ ⟨au, rfl, hau⟩
+    apply WP.spec_bind (u64_to_usize_small_spec b (by omega))
+    rintro _ ⟨bu, rfl, hbu⟩
+    simp only
+    obtain ⟨gapSlice, hgetGap, hgapVal⟩ := get_range_ex body cu au (by omega) (by omega)
+    rw [hgetGap]
+    simp only [bind_ok]
+    apply WP.spec_bind (zero_octets_spec gapSlice)
+    intro gz hgz
+    subst hgz
+    have hgapBytes : absBytes gapSlice =
+        ((absBytes body).drop c.val).take (gap (8 + c.val) (absField f)) := by
+      simp only [absBytes, hgapVal, octets_slice, hcu, hau]
+      congr 1
+      omega
+    rw [hgapBytes]
+    by_cases hgz0 : (((absBytes body).drop c.val).take (gap (8 + c.val) (absField f))).all
+        (fun b => b == 0) = false
+    · simp only [hgz0, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    · have hgz1 : (((absBytes body).drop c.val).take (gap (8 + c.val) (absField f))).all
+          (fun b => b == 0) = true := Bool.eq_true_of_not_eq_false hgz0
+      simp only [hgz1, Bool.true_eq_false, ↓reduceIte]
+      cases hk : f.kind
+      case Boolean =>
+        obtain ⟨octSlice, hgetOct, hoctVal⟩ := get_range_ex body au bu (by omega) (by omega)
+        rw [hgetOct]
+        simp only [bind_ok]
+        apply WP.spec_bind (boolean_octets_spec octSlice)
+        intro r hr
+        subst hr
+        have hsl : absBytes octSlice =
+            (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))).take
+              (size (absField f)) := by
+          simp only [absBytes, hoctVal, octets_slice, hau, hbu, List.drop_drop]
+          rw [ha, hbv, ← ha, Nat.add_sub_cancel_left]
+        have hbk : (absField f).kind = .boolean := by simp [absField, absKind, hk]
+        have hlen : size (absField f) ≤ (((absBytes body).drop c.val).drop
+            (gap (8 + c.val) (absField f))).length := by
+          rw [List.length_drop, List.length_drop, absBytes_length]; omega
+        rw [hsl, hbk, ← boolRun_eq _ _ hlen]
+        simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_or]
+        by_cases hrun : boolRun (size (absField f))
+            (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))) = true
+        · simp only [hrun, Bool.true_eq_false, ↓reduceIte, WP.spec_ok]
+          exact ⟨b, rfl, hbd⟩
+        · have hrunf : boolRun (size (absField f))
+              (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))) = false := by
+            cases h : boolRun (size (absField f))
+              (((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f))) <;> simp_all
+          simp only [hrunf, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      all_goals
+        have hbk : (absField f).kind ≠ .boolean := by simp [absField, absKind, hk]
+        simp only [hbk, ne_eq, not_false_eq_true, decide_true, Bool.true_or, Bool.true_eq_false,
+          ↓reduceIte, WP.spec_ok]
         exact ⟨b, rfl, hbd⟩
-      · simp only [hrun, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-    all_goals
-      have hbk : (absField f).kind ≠ .boolean := by simp [absField, absKind, hk]
-      simp only [hbk, ne_eq, not_false_eq_true, decide_true, Bool.true_or, ↓reduceIte, WP.spec_ok]
-      exact ⟨b, rfl, hbd⟩
 
-theorem scan_cons_one (p : Nat) (f : Field) (fs : Schema) (bs : Bytes) :
-    scan p (f :: fs) bs = (scan p [f] bs &&
-      scan (p + (gap p f + size f)) fs (bs.drop (gap p f + size f))) := by
-  simp only [scan_cons, scan, Bool.and_true]
-
-/-- The walk succeeds exactly when `scan` does for the members from `i` on. -/
+/-- The walk reports exactly `scanRefusal` for the members from `i` on. -/
 theorem scan_walk_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) :
     ∀ (t : Nat) (i : Usize) (c : U64), fields.length - i.val = t →
       (∀ g ∈ absSchema (fields.val.drop i.val), Sized g) →
       c.val + bodyLength (8 + c.val) (absSchema (fields.val.drop i.val)) < 2 ^ 32 →
       c.val + bodyLength (8 + c.val) (absSchema (fields.val.drop i.val)) ≤ body.length →
-      walk.walk_loop codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error ⟨fields, body⟩
+      walk.walk_loop codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error ⟨fields, body⟩
         (Slice.len fields) i c ⦃ r =>
-        if scan (8 + c.val) (absSchema (fields.val.drop i.val)) ((absBytes body).drop c.val) = true
-        then ∃ d, r = .Ok d
-        else r = .Err .InvalidBoolean ⦄ := by
+        match scanRefusal (8 + c.val) (absSchema (fields.val.drop i.val)) ((absBytes body).drop c.val) with
+        | none => ∃ d, r = .Ok d
+        | some e => r = .Err e ⦄ := by
   have hl : (Slice.len fields).val = fields.val.length := by simp
   have hfl : fields.length = fields.val.length := rfl
   intro t
@@ -327,7 +460,7 @@ theorem scan_walk_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) :
   | zero =>
     intro i c ht _ _ _
     rw [walk_end _ _ _ _ _ (by omega), List.drop_eq_nil_of_le (by omega)]
-    simp [absSchema, scan]
+    simp [absSchema, scanRefusal]
   | succ t ih =>
     intro i c ht hsz hc hb
     have hlt : i.val < fields.val.length := by omega
@@ -335,7 +468,7 @@ theorem scan_walk_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) :
     rw [drop_cons _ _ hlt] at hsz hc hb ⊢
     simp only [absSchema_cons, List.forall_mem_cons, bodyLength_cons] at hsz hc hb ⊢
     set f := fields.val[i.val] with hf
-    simp only [scan_cons_one (8 + c.val) (absField f) (absSchema (fields.val.drop (i.val + 1)))]
+    rw [scanRefusal_cons]
     have hone : bodyLength (8 + c.val) (absSchema [f]) =
         gap (8 + c.val) (absField f) + size (absField f) := by
       simp only [absSchema, List.map_cons, List.map_nil, bodyLength]; omega
@@ -344,24 +477,25 @@ theorem scan_walk_spec (fields : Slice primitive.Xcdr2Field) (body : Slice U8) :
       (by rw [← hf, hone]; omega))
     intro r hr
     rw [← hf, hone, hs1] at hr
-    by_cases h1 : scan (8 + c.val) [absField f] ((absBytes body).drop c.val) = true
-    · rw [ite_eq_left h1] at hr
+    cases h1 : scanRefusal (8 + c.val) [absField f] ((absBytes body).drop c.val) with
+    | none =>
+      rw [h1] at hr
       obtain ⟨d, rfl, hd⟩ := hr
-      simp only [h1, Bool.true_and]
+      simp only [Option.none_or]
       have hj := usize_succ i (n := fields.length) (by omega) (slice_len_le_max fields)
       have hpos : 8 + d.val = 8 + c.val + (gap (8 + c.val) (absField f) + size (absField f)) := by
         omega
       have hdrop : (absBytes body).drop d.val =
           ((absBytes body).drop c.val).drop (gap (8 + c.val) (absField f) + size (absField f)) := by
-        rw [List.drop_drop]; congr 1
+        rw [List.drop_drop, hd]
       have h := ih (core.num.Usize.wrapping_add i 1#usize) d (by rw [hj]; omega)
         (by rw [hj]; exact hsz.2) (by rw [hj, hpos]; omega) (by rw [hj, hpos]; omega)
       rw [hj, hpos, hdrop] at h
       exact h
-    · rw [ite_eq_right h1] at hr
+    | some e =>
+      rw [h1] at hr
       subst hr
-      simp only [Bool.not_eq_true] at h1
-      simp only [h1, Bool.false_and, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      simp only [Option.some_or, WP.spec_ok]
 
 /-! ## Member views -/
 
@@ -410,10 +544,12 @@ theorem extract_getElem : ∀ (s : Schema) (p k : Nat) (bs : Bytes) (h : k < s.l
     simp only [List.getElem_cons_succ, Nat.add_assoc]
 
 /-- Invariant of every `DecodedBody`. Its fields are private and `decode` is its only constructor:
-the declaration was accepted at setup and the octets passed the structural checks and the scan. -/
+the declaration was accepted at setup and the octets passed the structural checks, zero-gap scan
+and Boolean scan. -/
 def BodyOK (b : codec.DecodedBody) (limit : Nat) : Prop :=
   WireOK b.wire limit ∧ b.octets.length = bodyLength 8 (absSchema b.wire.members.val) ∧
-    scan 8 (absSchema b.wire.members.val) (absBytes b.octets) = true
+    scan 8 (absSchema b.wire.members.val) (absBytes b.octets) = true ∧
+    zeroGaps 8 (absSchema b.wire.members.val) (absBytes b.octets) = true
 
 /-- The members of a body, as the spec extracts them. -/
 def memberViews (b : codec.DecodedBody) : Value :=
@@ -428,11 +564,12 @@ theorem member_at (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit) (i
       | some (x, y) => c.val < 2 ^ 32 ∧ Sized (absField b.wire.members.val[i]) ∧
           x.val = c.val + gap (8 + c.val) (absField b.wire.members.val[i]) ∧
           y.val = x.val + size (absField b.wire.members.val[i])) :
-    ∃ x y v, o = some (x, y) ∧ y.val = offsetOf (absSchema b.wire.members.val) (i + 1) ∧
+    ∃ x y xu yu v, o = some (x, y) ∧ y.val = offsetOf (absSchema b.wire.members.val) (i + 1) ∧
+      primitive.u64_to_usize x = ok (some xu) ∧ primitive.u64_to_usize y = ok (some yu) ∧
       core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice U8) b.octets
-        { start := UScalar.cast .Usize x, «end» := UScalar.cast .Usize y } = ok (some v) ∧
+        { start := xu, «end» := yu } = ok (some v) ∧
       (memberViews b)[i]? = some (absBytes v) := by
-  obtain ⟨⟨hv, _, _⟩, hbl, _⟩ := hb
+  obtain ⟨⟨hv, _, _⟩, hbl, _, _⟩ := hb
   obtain ⟨_, _, hn, _, hsz⟩ := validSchema_facts hv
   have hin' : i < (absSchema b.wire.members.val).length := by simpa [absSchema] using hin
   have hget : (absSchema b.wire.members.val)[i] = absField b.wire.members.val[i] := by
@@ -447,11 +584,11 @@ theorem member_at (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit) (i
   | some p =>
     obtain ⟨x, y⟩ := p
     obtain ⟨_, _, hx, hy⟩ := ho
-    have hcx : (UScalar.cast .Usize x).val = x.val := cast_usize_small x (by omega)
-    have hcy : (UScalar.cast .Usize y).val = y.val := cast_usize_small y (by omega)
-    obtain ⟨v, hg, hvv⟩ := get_range_ex b.octets (UScalar.cast .Usize x) (UScalar.cast .Usize y)
+    obtain ⟨ox, hux, xu, rfl, hcx⟩ := ok_of_spec (u64_to_usize_small_spec x (by omega))
+    obtain ⟨oy, huy, yu, rfl, hcy⟩ := ok_of_spec (u64_to_usize_small_spec y (by omega))
+    obtain ⟨v, hg, hvv⟩ := get_range_ex b.octets xu yu
       (by rw [hcx, hcy]; omega) (by rw [hcy, hbl]; omega)
-    refine ⟨x, y, v, rfl, by omega, hg, ?_⟩
+    refine ⟨x, y, xu, yu, v, rfl, by omega, hux, huy, hg, ?_⟩
     unfold memberViews
     rw [extract_getElem _ _ _ _ hin']
     have ho' : bodyLength 8 (List.take i (absSchema b.wire.members.val)) = c.val := hc.symm
@@ -486,8 +623,11 @@ theorem member_spec (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit) 
       simp only
       apply WP.spec_bind (placement_spec _ c)
       intro o ho2
-      obtain ⟨x, y, v, rfl, _, hg, hm⟩ := member_at b limit hb index.val c hin ho o ho2
-      simp only [uncurry_apply_pair, lift, bind_ok]
+      obtain ⟨x, y, xu, yu, v, rfl, _, hux, huy, hg, hm⟩ :=
+        member_at b limit hb index.val c hin ho o ho2
+      simp only [uncurry_apply_pair]
+      rw [hux, huy]
+      simp only [bind_ok]
       rw [hg]
       simp only [WP.spec_ok, Option.map_some]
       exact hm.symm
@@ -526,10 +666,13 @@ theorem next_member_spec (v : codec.MemberViews) (limit : Nat) (hv : ViewsOK v l
     simp only
     apply WP.spec_bind (placement_spec _ v.cursor)
     intro o ho
-    obtain ⟨x, y, w, rfl, hy, hg, hm⟩ := member_at v.body limit hb v.index.val v.cursor hin hc o ho
+    obtain ⟨x, y, xu, yu, w, rfl, hy, hux, huy, hg, hm⟩ :=
+      member_at v.body limit hb v.index.val v.cursor hin hc o ho
     have hj := usize_succ v.index (n := v.body.wire.members.length) (by omega)
       (slice_len_le_max v.body.wire.members)
-    simp only [uncurry_apply_pair, lift, bind_ok]
+    simp only [uncurry_apply_pair]
+    rw [hux, huy]
+    simp only [lift, bind_ok]
     rw [hg]
     simp only [bind_ok, WP.spec_ok, Option.map_some]
     refine ⟨hm.symm, trivial, by rw [hj]; omega, hb, ?_, ?_⟩
@@ -564,21 +707,24 @@ theorem take_two (frame : Slice U8) (h : 2 ≤ frame.length) :
     exact ⟨BitVec.eq_of_toNat_eq (by rw [u8_bv_toNat, h0]; rfl),
       BitVec.eq_of_toNat_eq (by rw [u8_bv_toNat, h9]; rfl)⟩
 
-/-- The decoder returns the body, bound to its declaration, exactly when the spec's `decode`
-succeeds for the single-writer endpoint. The spec's decoded value is then the member views of that
-body. A refusal names the first failing check (`decodeRefusal`). -/
+/-- The decoder returns the body, bound to its declaration, iff the frame satisfies canonical
+encapsulation options, zero alignment-gap and trailing padding, and the spec's `decode` for the
+single-writer endpoint. A refusal names the first failing check (`decodeRefusal`). -/
 @[step]
 theorem decode_spec (d : codec.Xcdr2Decoder) (limit : Nat) (hw : WireOK d.wire limit)
     (frame : Slice U8) :
     codec.Xcdr2Decoder.impl.decode d frame ⦃ r =>
       match r with
       | .Ok body => decodeRefusal (absSchema d.wire.members.val) (absBytes frame) = none ∧
+          canonicalOptions (absBytes frame) ∧ zeroTrailer (absBytes frame) = true ∧
           body.wire = d.wire ∧ BodyOK body limit ∧
           absBytes body.octets = bodyBytes (absBytes frame) ∧
           decode (single (absSchema d.wire.members.val) limit) (absBytes frame) =
             some (memberViews body)
       | .Err e => decodeRefusal (absSchema d.wire.members.val) (absBytes frame) = some e ∧
-          decode (single (absSchema d.wire.members.val) limit) (absBytes frame) = none ⦄ := by
+          (canonicalOptions (absBytes frame) → zeroTrailer (absBytes frame) = true →
+            zeroGaps 8 (absSchema d.wire.members.val) (bodyBytes (absBytes frame)) = true →
+            decode (single (absSchema d.wire.members.val) limit) (absBytes frame) = none) ⦄ := by
   have hwire := hw
   obtain ⟨hv, hbody, _⟩ := hw
   obtain ⟨_, _, hn, _, hsz⟩ := validSchema_facts hv
@@ -587,21 +733,19 @@ theorem decode_spec (d : codec.Xcdr2Decoder) (limit : Nat) (hw : WireOK d.wire l
   rw [decode_single s limit hv]
   unfold codec.Xcdr2Decoder.impl.decode
   rw [← hfields]
-  simp only [lift, bind_ok]
-  have hlenv : (UScalar.cast .U64 (Slice.len frame)).val = frame.length := by
-    rw [cast_u64_usize]; simp
+  step with usize_to_u64_spec as ⟨len64, hlen64⟩
+  have hlenv : len64.val = frame.length := by rw [hlen64, Slice.len_val]
   have hab : (absBytes frame).length = frame.length := absBytes_length _
   have hfl : frame.val.length = frame.length := rfl
   split
   · rename_i h8
     apply (WP.spec_ok _).mpr
-    have : (absBytes frame).length < 8 := by
-      rw [hab, ← hlenv]; scalar_tac
-    refine ⟨refusal_truncated this, ?_⟩
+    have : (absBytes frame).length < 8 := by rw [hab, ← hlenv]; scalar_tac
+    refine ⟨refusal_truncated this, fun _ _ _ => ?_⟩
     rw [ite_eq_left this]
   · rename_i h8
     have h8' : 8 ≤ frame.length := by
-      have : ¬ (UScalar.cast .U64 (Slice.len frame)).val < 8 := by scalar_tac
+      have : ¬ len64.val < 8 := by scalar_tac
       omega
     have n1 : ¬ (absBytes frame).length < 8 := by omega
     rw [ite_eq_right n1]
@@ -613,9 +757,14 @@ theorem decode_spec (d : codec.Xcdr2Decoder) (limit : Nat) (hw : WireOK d.wire l
     · rename_i hne
       apply (WP.spec_ok _).mpr
       simp only [bne_iff_ne, ne_eq] at hne
-      have : o0.val ≠ 0 := fun h => hne (UScalar.eq_of_val_eq (by simpa using h))
-      refine ⟨refusal_encapsulation n1 (fun h => this (x0 ▸ (ht.mp h).1)), ?_⟩
-      rw [ite_eq_left (fun h => this (x0 ▸ (ht.mp h).1))]
+      have hbad0 : (absBytes frame).take 2 ≠ [0, 9] := by
+        intro h
+        apply hne
+        apply UScalar.eq_of_val_eq
+        have := (ht.mp h).1
+        simpa [x0] using this
+      refine ⟨refusal_encapsulation n1 (Or.inl hbad0), fun _ _ _ => ?_⟩
+      rw [ite_eq_left hbad0]
     · rename_i hne
       simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hne
       have e0 : (frame.val[0]'(by omega)).val = 0 := by
@@ -627,133 +776,202 @@ theorem decode_spec (d : codec.Xcdr2Decoder) (limit : Nat) (hw : WireOK d.wire l
       · rename_i hne1
         apply (WP.spec_ok _).mpr
         simp only [bne_iff_ne, ne_eq] at hne1
-        have : o1.val ≠ 9 := fun h => hne1 (UScalar.eq_of_val_eq (by simpa using h))
-        refine ⟨refusal_encapsulation n1 (fun h => this (x1 ▸ (ht.mp h).2)), ?_⟩
-        rw [ite_eq_left (fun h => this (x1 ▸ (ht.mp h).2))]
+        have hbad1 : (absBytes frame).take 2 ≠ [0, 9] := by
+          intro h
+          apply hne1
+          apply UScalar.eq_of_val_eq
+          have := (ht.mp h).2
+          simpa [x1] using this
+        refine ⟨refusal_encapsulation n1 (Or.inl hbad1), fun _ _ _ => ?_⟩
+        rw [ite_eq_left hbad1]
       · rename_i hne1
         simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hne1
         have e1 : (frame.val[1]'(by omega)).val = 9 := by
           rw [← x1]; simpa using congrArg UScalar.val hne1
-        have n2 : ¬ ((absBytes frame).take 2 ≠ [0, 9]) := fun h => h (ht.mpr ⟨e0, e1⟩)
-        rw [ite_eq_right n2]
-        step with delimiter_spec frame h8' as ⟨dl, hdl, hdl32⟩
-        step with octet_spec as ⟨o3, ho3⟩
-        step as ⟨t, ht3⟩
-        have hot := octet_lt frame 3
-        have htr : t.val = trailer (absBytes frame) := by
-          rw [ht3, ho3]; simp [trailer]
-        have h3v : ((3#usize : Usize).val) = 3 := by simp
-        have hsum : (core.num.U64.wrapping_add (core.num.U64.wrapping_add dl 8#u64) t).val =
-            8 + delimiter (absBytes frame) + trailer (absBytes frame) := by
-          have : t.val < 4 := by rw [ht3]; omega
-          rw [u64_wadd _ _ (by rw [u64_wadd _ _ (by simp; omega)]; simp; omega),
-            u64_wadd _ _ (by simp; omega), htr, hdl]
-          simp; omega
+        have n2t : ¬ ((absBytes frame).take 2 ≠ [0, 9]) := fun h => h (ht.mpr ⟨e0, e1⟩)
+        rw [ite_eq_right n2t]
+        step with octet_spec as ⟨o2, ho2⟩
         split
-        · rename_i hneq
+        · rename_i hne2
           apply (WP.spec_ok _).mpr
-          simp only [bne_iff_ne, ne_eq] at hneq
-          have : (absBytes frame).length ≠ 8 + delimiter (absBytes frame) +
-              trailer (absBytes frame) := by
-            intro h; apply hneq
-            apply UScalar.eq_of_val_eq; rw [hlenv, hsum, ← hab, h]
-          refine ⟨refusal_length n1 n2 this, ?_⟩
-          rw [ite_eq_left this]
-        · rename_i hneq
-          have heqv : (absBytes frame).length = 8 + delimiter (absBytes frame) +
-              trailer (absBytes frame) := by
-            simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hneq
-            rw [hab, ← hlenv, hneq, hsum]
-          have n3 : ¬ ((absBytes frame).length ≠ 8 + delimiter (absBytes frame) +
-              trailer (absBytes frame)) := fun h => h heqv
-          rw [ite_eq_right n3]
-          simp only [core.num.U64.is_multiple_of, UScalar.is_multiple_of, bind_ok]
-          have h4v : ((4#u64 : U64).val) = 4 := by simp
-          by_cases hm : (absBytes frame).length % 4 = 0
-          · have hb : ((UScalar.cast .U64 (Slice.len frame)).val % (4#u64 : U64).val == 0) = true := by
-              rw [hlenv, h4v, ← hab]; simpa using hm
-            rw [hb]
-            simp only [↓reduceIte]
-            rw [ite_eq_right (c := (absBytes frame).length % 4 ≠ 0) (fun h => h hm)]
-            step with size_class_body_length_spec as ⟨bl, hbl⟩
-            split
-            · rename_i hdne
-              apply (WP.spec_ok _).mpr
-              simp only [bne_iff_ne, ne_eq] at hdne
-              have : bodyLength 8 s ≠ delimiter (absBytes frame) := by
-                intro h; apply hdne
-                apply UScalar.eq_of_val_eq; rw [hdl, hbl, hbody, h]
-              refine ⟨refusal_unknown n1 n2 n3 (fun h => h hm) this, ?_⟩
-              rw [ite_eq_left this]
-            · rename_i hdne
-              have hde : dl.val = bodyLength 8 s := by
-                simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hdne
-                rw [hdne, hbl, hbody]
-              rw [ite_eq_right (c := bodyLength 8 s ≠ delimiter (absBytes frame))
-                (fun h => h (by rw [← hdl, hde]))]
-              have hw8 : (core.num.U64.wrapping_add dl 8#u64).val = 8 + dl.val := by
-                rw [u64_wadd _ _ (by simp; omega)]; simp; omega
-              have hcast : (UScalar.cast .Usize (core.num.U64.wrapping_add dl 8#u64)).val =
-                  8 + dl.val := by
-                have hle : (core.num.U64.wrapping_add dl 8#u64).val ≤ frame.length := by
-                  rw [hw8]; have := heqv; rw [hab, ← hdl] at this; omega
-                rw [cast_usize_le _ (n := frame.length) hle (slice_len_le_max frame), hw8]
-              have h8u : ((8#usize : Usize).val) = 8 := by simp
-              obtain ⟨body, hget, hbv⟩ := get_range_ex frame 8#usize
-                (UScalar.cast .Usize (core.num.U64.wrapping_add dl 8#u64)) (by rw [hcast, h8u]; omega)
-                (by rw [hcast]; omega)
-              rw [hget]
-              simp only [bind_ok]
-              have key : ∀ body : Slice U8, body.val = frame.val.slice 8 (8 + dl.val) →
-                  absBytes body = bodyBytes (absBytes frame) ∧ body.length = bodyLength 8 s := by
-                intro body hb
-                have e1 : absBytes body = ((absBytes frame).drop 8).take dl.val := by
-                  simp only [absBytes, hb, octets_slice]
-                  congr 1
-                  omega
-                have e2 : absBytes body = bodyBytes (absBytes frame) := by
-                  rw [e1, bodyBytes, ← hdl]
-                refine ⟨e2, ?_⟩
-                have := congrArg List.length e1
-                rw [absBytes_length, List.length_take, List.length_drop, hab] at this
-                rw [this, ← hde]
-                have := heqv
-                rw [hab, ← hdl] at this
-                omega
-              have h0u : ((0#usize : Usize).val) = 0 := by simp
-              have h0v : ((0#u64 : U64).val) = 0 := by simp
-              have hk := key body (hbv.trans (by rw [hcast, h8u]))
-              refine WP.spec_bind (scan_walk_spec fields body fields.length 0#usize 0#u64 (by simp)
-                ?_ ?_ ?_) ?_
-              · rw [h0u, List.drop_zero]; exact hsz
-              · rw [h0u, h0v, List.drop_zero]; simpa using hn
-              · rw [h0u, h0v, List.drop_zero, hk.2, ← hs]
-                simp
-              intro r hr
-              rw [h0u, h0v, List.drop_zero, List.drop_zero, Nat.add_zero, ← hs, hk.1] at hr
-              have hrs := refusal_scan (s := s) n1 n2 n3 (fun h => h hm)
-                (fun h => h (by rw [← hdl, hde]))
-              by_cases hsc : scan 8 s (bodyBytes (absBytes frame)) = true
-              · rw [ite_eq_left hsc] at hr hrs
-                obtain ⟨_, rfl⟩ := hr
-                simp only [hsc, ↓reduceIte, WP.spec_ok]
-                refine ⟨hrs, trivial, ⟨hwire, hk.2, ?_⟩, hk.1, ?_⟩
-                · show scan 8 s (absBytes body) = true
-                  rw [hk.1]; exact hsc
-                · unfold memberViews
-                  show _ = some (extract 8 s.length s (absBytes body))
-                  rw [hk.1]
-              · rw [ite_eq_right hsc] at hr hrs
-                subst hr
-                simp only [Bool.not_eq_true] at hsc
-                simp only [hsc, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-                exact ⟨hrs, trivial⟩
-          · have hb : ((UScalar.cast .U64 (Slice.len frame)).val % (4#u64 : U64).val == 0) = false := by
-              rw [hlenv, h4v, ← hab]; simpa using hm
-            rw [hb]
-            simp only [Bool.false_eq_true, ↓reduceIte]
+          simp only [bne_iff_ne, ne_eq] at hne2
+          have hnc : ¬ canonicalOptions (absBytes frame) := by
+            intro hc
+            apply hne2
+            apply UScalar.eq_of_val_eq
+            have h20 : ((absBytes frame).drop 2).headD 0 = 0 := hc.1
+            rw [ho2, h20]
+            rfl
+          exact ⟨refusal_encapsulation n1 (Or.inr hnc), fun hc _ _ => absurd hc hnc⟩
+        · rename_i hne2
+          simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hne2
+          have hc2 : ((absBytes frame).drop 2).headD 0 = 0 := by
+            apply BitVec.eq_of_toNat_eq
+            have h0' : o2.val = 0 := by rw [hne2]; rfl
+            rw [← ho2, h0']
+            rfl
+          step with octet_spec as ⟨o3, ho3⟩
+          split
+          · rename_i hge3
             apply (WP.spec_ok _).mpr
-            refine ⟨refusal_misaligned n1 n2 n3 hm, ?_⟩
-            rw [ite_eq_left hm]
+            have hge4 : 4 ≤ o3.val := hge3
+            have hnc : ¬ canonicalOptions (absBytes frame) := by
+              intro hc
+              have := hc.2
+              rw [ho3] at hge4
+              omega
+            exact ⟨refusal_encapsulation n1 (Or.inr hnc), fun hc _ _ => absurd hc hnc⟩
+          · rename_i hge3
+            have hlt4 : o3.val < 4 := Nat.lt_of_not_le hge3
+            have hc3 : (((absBytes frame).drop 3).headD 0).toNat < 4 := by rw [← ho3]; exact hlt4
+            have hcan : canonicalOptions (absBytes frame) := ⟨hc2, hc3⟩
+            have n2 : ¬ ((absBytes frame).take 2 ≠ [0, 9] ∨ ¬ canonicalOptions (absBytes frame)) := by
+              rintro (h | h)
+              · exact n2t h
+              · exact h hcan
+            step with delimiter_spec frame h8' as ⟨dl, hdl, hdl32⟩
+            simp only [lift, bind_ok]
+            have htr : o3.val = trailer (absBytes frame) := by
+              unfold trailer
+              rw [← ho3]
+              exact (Nat.mod_eq_of_lt hlt4).symm
+            have hsum : (core.num.U64.wrapping_add (core.num.U64.wrapping_add dl 8#u64) o3).val =
+                8 + delimiter (absBytes frame) + trailer (absBytes frame) := by
+              rw [u64_wadd _ _ (by rw [u64_wadd _ _ (by simp; omega)]; simp; omega),
+                u64_wadd _ _ (by simp; omega), htr, hdl]
+              simp; omega
+            split
+            · rename_i hneq
+              apply (WP.spec_ok _).mpr
+              simp only [bne_iff_ne, ne_eq] at hneq
+              have hlenNe : (absBytes frame).length ≠ 8 + delimiter (absBytes frame) +
+                  trailer (absBytes frame) := by
+                intro h; apply hneq
+                apply UScalar.eq_of_val_eq; rw [hlenv, hsum, ← hab, h]
+              refine ⟨refusal_length n1 n2 hlenNe, fun _ _ _ => ?_⟩
+              rw [ite_eq_left hlenNe]
+            · rename_i hneq
+              have heqv : (absBytes frame).length = 8 + delimiter (absBytes frame) +
+                  trailer (absBytes frame) := by
+                simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hneq
+                rw [hab, ← hlenv, hneq, hsum]
+              have n3 : ¬ ((absBytes frame).length ≠ 8 + delimiter (absBytes frame) +
+                  trailer (absBytes frame)) := fun h => h heqv
+              rw [ite_eq_right n3]
+              simp only [core.num.U64.is_multiple_of, UScalar.is_multiple_of, bind_ok]
+              have h4v : ((4#u64 : U64).val) = 4 := by simp
+              by_cases hm : (absBytes frame).length % 4 = 0
+              · have hb : (len64.val % (4#u64 : U64).val == 0) = true := by
+                  rw [hlenv, h4v, ← hab]; simpa using hm
+                rw [hb]
+                simp only [↓reduceIte]
+                rw [ite_eq_right (c := (absBytes frame).length % 4 ≠ 0) (fun h => h hm)]
+                step with size_class_body_length_spec as ⟨bl, hbl⟩
+                split
+                · rename_i hdne
+                  apply (WP.spec_ok _).mpr
+                  simp only [bne_iff_ne, ne_eq] at hdne
+                  have hunk : bodyLength 8 s ≠ delimiter (absBytes frame) := by
+                    intro h; apply hdne
+                    apply UScalar.eq_of_val_eq; rw [hdl, hbl, hbody, h]
+                  refine ⟨refusal_unknown n1 n2 n3 (fun h => h hm) hunk, fun _ _ _ => ?_⟩
+                  rw [ite_eq_left hunk]
+                · rename_i hdne
+                  have hde : dl.val = bodyLength 8 s := by
+                    simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hdne
+                    rw [hdne, hbl, hbody]
+                  have n5 : ¬ (bodyLength 8 s ≠ delimiter (absBytes frame)) :=
+                    fun h => h (by rw [← hdl, hde])
+                  rw [ite_eq_right n5]
+                  have hw8 : (core.num.U64.wrapping_add dl 8#u64).val = 8 + dl.val := by
+                    rw [u64_wadd _ _ (by simp; omega)]; simp; omega
+                  have hle : (core.num.U64.wrapping_add dl 8#u64).val ≤ frame.length := by
+                    rw [hw8]; have := heqv; rw [hab, ← hdl] at this; omega
+                  apply WP.spec_bind (u64_to_usize_le_spec _ hle (slice_len_le_max frame))
+                  rintro _ ⟨bodyEnd, rfl, hbe⟩
+                  simp only
+                  have hbeVal : bodyEnd.val = 8 + dl.val := by rw [hbe, hw8]
+                  have h8u : ((8#usize : Usize).val) = 8 := by simp
+                  obtain ⟨body, hget, hbv⟩ := get_range_ex frame 8#usize bodyEnd
+                    (by rw [hbeVal, h8u]; omega) (by rw [hbeVal]; omega)
+                  rw [hget]
+                  simp only [bind_ok]
+                  obtain ⟨trSlice, hgetTr, htrVal⟩ := get_range_from_ex frame bodyEnd (by omega)
+                  rw [hgetTr]
+                  simp only [bind_ok]
+                  apply WP.spec_bind (zero_octets_spec trSlice)
+                  intro zt hzt
+                  subst hzt
+                  have htrEq : absBytes trSlice = (absBytes frame).drop (8 + delimiter (absBytes frame)) := by
+                    simp only [absBytes, htrVal, octets_drop, hbeVal, hdl]
+                  have hztEq : (absBytes trSlice).all (fun b => b == 0) = zeroTrailer (absBytes frame) := by
+                    rw [htrEq]; rfl
+                  rw [hztEq]
+                  by_cases htr0 : zeroTrailer (absBytes frame) = false
+                  · simp only [htr0, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+                    exact ⟨refusal_trailer n1 n2 n3 (fun h => h hm) n5 htr0,
+                      fun _ htrTrue _ => False.elim htrTrue⟩
+                  · have htr1 : zeroTrailer (absBytes frame) = true :=
+                      Bool.eq_true_of_not_eq_false htr0
+                    simp only [htr1, ↓reduceIte]
+                    have key : absBytes body = bodyBytes (absBytes frame) ∧
+                        body.length = bodyLength 8 s := by
+                      have e1 : absBytes body = ((absBytes frame).drop 8).take dl.val := by
+                        simp only [absBytes, hbv, octets_slice, h8u, hbeVal]
+                        congr 1
+                        omega
+                      have e2 : absBytes body = bodyBytes (absBytes frame) := by
+                        rw [e1, bodyBytes, ← hdl]
+                      refine ⟨e2, ?_⟩
+                      have := congrArg List.length e1
+                      rw [absBytes_length, List.length_take, List.length_drop, hab] at this
+                      rw [this, ← hde]
+                      have := heqv
+                      rw [hab, ← hdl] at this
+                      omega
+                    have h0u : ((0#usize : Usize).val) = 0 := by simp
+                    have h0v : ((0#u64 : U64).val) = 0 := by simp
+                    refine WP.spec_bind (scan_walk_spec fields body fields.length 0#usize 0#u64
+                      (by simp) ?_ ?_ ?_) ?_
+                    · rw [h0u, List.drop_zero]; exact hsz
+                    · rw [h0u, h0v, List.drop_zero]; simpa using hn
+                    · rw [h0u, h0v, List.drop_zero, key.2, ← hs]; simp
+                    intro r hr
+                    rw [h0u, h0v, List.drop_zero, List.drop_zero, Nat.add_zero, ← hs, key.1] at hr
+                    have hrs := refusal_scan (s := s) n1 n2 n3 (fun h => h hm) n5 htr0
+                    cases hsr : scanRefusal 8 s (bodyBytes (absBytes frame)) with
+                    | none =>
+                      rw [hsr] at hr hrs
+                      obtain ⟨_, rfl⟩ := hr
+                      obtain ⟨hzg, hsc⟩ := (scanRefusal_none 8 s (bodyBytes (absBytes frame))).mp hsr
+                      simp only [WP.spec_ok, hsc, ↓reduceIte]
+                      refine ⟨hrs, hcan, trivial, trivial, ⟨hwire, key.2, ?_, ?_⟩, key.1, ?_⟩
+                      · show scan 8 s (absBytes body) = true
+                        rw [key.1]; exact hsc
+                      · show zeroGaps 8 s (absBytes body) = true
+                        rw [key.1]; exact hzg
+                      · unfold memberViews
+                        show _ = some (extract 8 s.length s (absBytes body))
+                        rw [key.1]
+                    | some e =>
+                      rw [hsr] at hr hrs
+                      subst hr
+                      simp only [WP.spec_ok]
+                      refine ⟨hrs, fun _ _ hzg => ?_⟩
+                      have hscFalse : scan 8 s (bodyBytes (absBytes frame)) = false := by
+                        cases hsc : scan 8 s (bodyBytes (absBytes frame)) with
+                        | false => rfl
+                        | true =>
+                          have hnone := (scanRefusal_none 8 s (bodyBytes (absBytes frame))).mpr ⟨hzg, hsc⟩
+                          rw [hnone] at hsr
+                          cases hsr
+                      simp [hscFalse]
+              · have hb : (len64.val % (4#u64 : U64).val == 0) = false := by
+                  rw [hlenv, h4v, ← hab]; simpa using hm
+                rw [hb]
+                simp only [Bool.false_eq_true, ↓reduceIte]
+                apply (WP.spec_ok _).mpr
+                refine ⟨refusal_misaligned n1 n2 n3 hm, fun _ _ _ => ?_⟩
+                rw [ite_eq_left hm]
 
 end UpWireXcdr2Core

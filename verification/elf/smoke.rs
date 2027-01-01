@@ -60,7 +60,10 @@ fn smoke_scalars(check: Check<'_>) {
             Err(_) => check("widest legal", false),
         }
         if let Some(bits) = refusal {
-            check("encode refused", kind.encode_scalar(bits) == Err(ScalarError::OutOfRange));
+            check(
+                "encode refused",
+                kind.encode_scalar(bits) == Err(ScalarError::OutOfRange),
+            );
             check("admits refused", !kind.admits(bits));
         }
     }
@@ -95,7 +98,10 @@ fn smoke_scalars(check: Check<'_>) {
             match kind.encode_scalar(bits) {
                 Ok(e) => {
                     check("sweep admits", fits && bits <= top);
-                    check("sweep round trip", kind.decode_scalar(e.as_bytes()) == Ok(bits));
+                    check(
+                        "sweep round trip",
+                        kind.decode_scalar(e.as_bytes()) == Ok(bits),
+                    );
                 }
                 Err(_) => check("sweep refuses", !fits && bits > top),
             }
@@ -111,7 +117,8 @@ fn smoke_scalars(check: Check<'_>) {
             };
             check(
                 "signed round trip",
-                kind.encode_signed(value).and_then(|e| kind.decode_signed(e.as_bytes()))
+                kind.encode_signed(value)
+                    .and_then(|e| kind.decode_signed(e.as_bytes()))
                     == expected,
             );
             let expected = if !unsigned {
@@ -123,7 +130,8 @@ fn smoke_scalars(check: Check<'_>) {
             };
             check(
                 "unsigned round trip",
-                kind.encode_unsigned(bits).and_then(|e| kind.decode_unsigned(e.as_bytes()))
+                kind.encode_unsigned(bits)
+                    .and_then(|e| kind.decode_unsigned(e.as_bytes()))
                     == expected,
             );
         }
@@ -145,15 +153,26 @@ fn smoke_layout(check: Check<'_>) {
         "size 2x3x5",
         Xcdr2Field::array(b"a", Xcdr2Primitive::U16, &[3, 5]).size() == Some(30),
     );
-    check("size scalar", Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[]).size() == Some(1));
-    check("size zero", Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[2, 0]).size().is_none());
+    check(
+        "size scalar",
+        Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[]).size() == Some(1),
+    );
+    check(
+        "size zero",
+        Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[2, 0])
+            .size()
+            .is_none(),
+    );
     check(
         "size 2^32",
-        Xcdr2Field::array(b"a", Xcdr2Primitive::U64, &[1 << 29]).size().is_none(),
+        Xcdr2Field::array(b"a", Xcdr2Primitive::U64, &[1 << 29])
+            .size()
+            .is_none(),
     );
     check(
         "size widest",
-        Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[u32::MAX]).size() == Some(u64::from(u32::MAX)),
+        Xcdr2Field::array(b"a", Xcdr2Primitive::U8, &[u32::MAX]).size()
+            == Some(u64::from(u32::MAX)),
     );
     check(
         "size overflow then zero",
@@ -188,7 +207,10 @@ fn smoke_setup(check: Check<'_>) {
     ];
     check(
         "duplicate",
-        refused(SizeClass::new(BOUNDS, &duplicate), SetupError::DuplicateName),
+        refused(
+            SizeClass::new(BOUNDS, &duplicate),
+            SetupError::DuplicateName,
+        ),
     );
     let empty = [Xcdr2Field::array(b"x", Xcdr2Primitive::U8, &[4, 0])];
     check(
@@ -199,10 +221,16 @@ fn smoke_setup(check: Check<'_>) {
     defaulted.default_bits = Some(&[1, 2]);
     check(
         "invalid default",
-        refused(SizeClass::new(BOUNDS, &[defaulted]), SetupError::InvalidDefault),
+        refused(
+            SizeClass::new(BOUNDS, &[defaulted]),
+            SetupError::InvalidDefault,
+        ),
     );
     defaulted.default_bits = Some(&[1, 0]);
-    check("valid default", SizeClass::new(BOUNDS, &[defaulted]).is_ok());
+    check(
+        "valid default",
+        SizeClass::new(BOUNDS, &[defaulted]).is_ok(),
+    );
     let large = [Xcdr2Field::array(b"x", Xcdr2Primitive::U8, &[4089])];
     check(
         "exceeds bound",
@@ -230,14 +258,20 @@ fn smoke_header(check: Check<'_>) {
     match Xcdr2Encoded::new(0x0102_0305) {
         Some(e) => {
             check("header", e.header() == [0, 9, 0, 3, 5, 3, 2, 1]);
-            check("body padding", (e.body_length(), e.padding()) == (0x0102_0305, 3));
+            check(
+                "body padding",
+                (e.body_length(), e.padding()) == (0x0102_0305, 3),
+            );
             check("length", e.length() == 0x0102_0310);
         }
         None => check("header", false),
     }
     match Xcdr2Encoded::new(u64::from(u32::MAX)) {
         Some(e) => {
-            check("widest header", e.header() == [0, 9, 0, 1, 0xff, 0xff, 0xff, 0xff]);
+            check(
+                "widest header",
+                e.header() == [0, 9, 0, 1, 0xff, 0xff, 0xff, 0xff],
+            );
             check("widest length", e.length() == 4_294_967_304);
         }
         None => check("widest header", false),
@@ -247,9 +281,18 @@ fn smoke_header(check: Check<'_>) {
         match Xcdr2Encoded::new(n) {
             Some(e) => {
                 let h = e.header();
-                check("sweep header", h[..3] == [0, 9, 0] && u64::from(h[3]) == padding(n));
-                check("sweep dheader", u64::from(u32::from_le_bytes([h[4], h[5], h[6], h[7]])) == n);
-                check("sweep length", e.length() == 8 + n + padding(n) && e.length() % 4 == 0);
+                check(
+                    "sweep header",
+                    h[..3] == [0, 9, 0] && u64::from(h[3]) == padding(n),
+                );
+                check(
+                    "sweep dheader",
+                    u64::from(u32::from_le_bytes([h[4], h[5], h[6], h[7]])) == n,
+                );
+                check(
+                    "sweep length",
+                    e.length() == 8 + n + padding(n) && e.length() % 4 == 0,
+                );
             }
             None => check("sweep header", false),
         }
@@ -271,8 +314,14 @@ fn smoke_codec(check: Check<'_>) {
     let wide = 0x3ff8_0000_0000_0000u64.to_le_bytes();
     let values: [&[u8]; 4] = [&[1], &grid, &wide, &[0, 1, 1]];
     let mut out = [0xaau8; 64];
-    check("size class", wire.size_class().body_length() == 27 && wire.size_class().extent() == 36);
-    check("encode", wire.encoder().encode_into(&values, &mut out) == Ok(36));
+    check(
+        "size class",
+        wire.size_class().body_length() == 27 && wire.size_class().extent() == 36,
+    );
+    check(
+        "encode",
+        wire.encoder().encode_into(&values, &mut out) == Ok(36),
+    );
     let mut expected = [0u8; 36];
     for (target, octet) in expected.iter_mut().zip(
         [0u8, 9, 0, 1, 27, 0, 0, 0, 1, 0]
@@ -305,10 +354,13 @@ fn smoke_codec(check: Check<'_>) {
             let mut bad = expected;
             bad[index] ^= flip;
             let outcome = match index {
-                0 | 1 => Err(Xcdr2Error::Encapsulation),
-                // Only the low two bits of octet three count, and they give the padding.
-                3 if flip != 0x80 => Err(Xcdr2Error::LengthMismatch),
+                0..=2 => Err(Xcdr2Error::Encapsulation),
+                // Upper 6 bits of octet three must be zero; low two bits give the padding count.
+                3 if flip == 0x80 => Err(Xcdr2Error::Encapsulation),
+                3 => Err(Xcdr2Error::LengthMismatch),
                 4..=7 => Err(Xcdr2Error::LengthMismatch),
+                // Alignment gaps (`9`, `22..=23`) and trailing padding (`35`) must be zero.
+                9 | 22 | 23 | 35 => Err(Xcdr2Error::NonZeroPadding),
                 // Boolean octets: `flag` and `tail`. Flipping bit zero swaps 0 and 1.
                 8 | 32..=34 if flip != 1 => Err(Xcdr2Error::InvalidBoolean),
                 _ => Ok(&bad[8..35]),
@@ -325,7 +377,10 @@ fn smoke_codec(check: Check<'_>) {
             check("empty fields", empty.fields().is_empty());
             check("empty extent", empty.size_class().extent() == 8);
             let mut header = [7u8; 8];
-            check("empty encode", empty.encoder().encode_into(&[], &mut header) == Ok(8));
+            check(
+                "empty encode",
+                empty.encoder().encode_into(&[], &mut header) == Ok(8),
+            );
             check("empty frame", header == [0, 9, 0, 0, 0, 0, 0, 0]);
             check(
                 "empty decode",
@@ -354,7 +409,10 @@ fn smoke_refusals(check: Check<'_>) {
         (&[&[1]], Xcdr2Error::InvalidValue { index: 0 }),
     ];
     for (values, error) in invalid {
-        check("invalid value", wire.encoder().encode_into(values, &mut out) == Err(error));
+        check(
+            "invalid value",
+            wire.encoder().encode_into(values, &mut out) == Err(error),
+        );
     }
     let (short, _) = out.split_at_mut(11);
     check(
@@ -381,19 +439,44 @@ fn smoke_refusals(check: Check<'_>) {
         }
         Err(_) => check("good decode", false),
     }
-    let refusals: [(&[u8], Xcdr2Error); 6] = [
+    let refusals: [(&[u8], Xcdr2Error); 9] = [
         (&good[..7], Xcdr2Error::Truncated),
-        (&[1, 9, 0, 1, 3, 0, 0, 0, 0, 0, 1, 0], Xcdr2Error::Encapsulation),
-        (&[0, 9, 0, 2, 3, 0, 0, 0, 0, 0, 1, 0], Xcdr2Error::LengthMismatch),
-        (&[0, 9, 0, 3, 3, 0, 0, 0, 0, 0, 1, 0, 0, 0], Xcdr2Error::Misaligned),
-        (&[0, 9, 0, 0, 4, 0, 0, 0, 0, 0, 1, 0], Xcdr2Error::UnknownWriter),
-        (&[0, 9, 0, 1, 3, 0, 0, 0, 0, 0, 2, 0], Xcdr2Error::InvalidBoolean),
+        (
+            &[1, 9, 0, 1, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::Encapsulation,
+        ),
+        (
+            &[0, 9, 1, 1, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::Encapsulation,
+        ),
+        (
+            &[0, 9, 0, 0x05, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::Encapsulation,
+        ),
+        (
+            &[0, 9, 0, 2, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::LengthMismatch,
+        ),
+        (
+            &[0, 9, 0, 3, 3, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            Xcdr2Error::Misaligned,
+        ),
+        (
+            &[0, 9, 0, 0, 4, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::UnknownWriter,
+        ),
+        (
+            &[0, 9, 0, 1, 3, 0, 0, 0, 0, 0, 1, 0xaa],
+            Xcdr2Error::NonZeroPadding,
+        ),
+        (
+            &[0, 9, 0, 1, 3, 0, 0, 0, 0, 0, 2, 0],
+            Xcdr2Error::InvalidBoolean,
+        ),
     ];
     for (frame, expected) in refusals {
         check("ordered refusal", decoder.decode(frame) == Err(expected));
     }
-    let options = [0u8, 9, 0xfc, 0x05, 3, 0, 0, 0, 0, 0, 1, 0];
-    check("option bits ignored", decoder.decode(&options).is_ok_and(|body| body.as_bytes() == &options[8..11]));
 }
 
 fn smoke_equality(check: Check<'_>) {
@@ -425,6 +508,7 @@ fn smoke_equality(check: Check<'_>) {
         Xcdr2Error::LengthMismatch,
         Xcdr2Error::Misaligned,
         Xcdr2Error::UnknownWriter,
+        Xcdr2Error::NonZeroPadding,
         Xcdr2Error::InvalidBoolean,
     ];
     for (i, left) in codec.iter().enumerate() {

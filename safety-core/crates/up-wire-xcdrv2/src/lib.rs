@@ -35,6 +35,9 @@
 // The `Debug` impls are compiled out for Charon, so the lint must be too.
 #![cfg_attr(not(charon), deny(missing_debug_implementations))]
 
+#[cfg(not(any(target_pointer_width = "32", target_pointer_width = "64")))]
+compile_error!("up-wire-xcdrv2 supports only 32-bit and 64-bit pointer widths");
+
 mod bounds;
 mod codec;
 mod primitive;

@@ -17,9 +17,6 @@ open Aeneas Aeneas.Std Result
 open UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unnecessarySimpa false
 
 /-- Invariant of every wire accepted at setup. -/
 def WireOK (w : codec.Xcdr2Wire) (limit : Nat) : Prop :=
@@ -203,38 +200,37 @@ theorem place_spec (out : Slice U8) (offset : U64) (src : Slice U8)
     (h : offset.val + src.length ≤ out.length) :
     codec.place out offset src ⦃ r => r.val = out.val.setSlice! offset.val src.val ⦄ := by
   unfold codec.place
-  simp only [lift, bind_ok]
   have hmax := slice_len_le_max out
-  have hc : (UScalar.cast .Usize offset).val = offset.val :=
-    cast_usize_le offset (n := out.length) (by omega) hmax
-  have hs : (core.num.Usize.wrapping_add (UScalar.cast .Usize offset) (Slice.len src)).val =
-      offset.val + src.length := by
-    rw [core.num.Usize.wrapping_add_val_eq, hc]
-    have h1 : (Slice.len src).val = src.length := by simp
-    rw [h1]
-    apply Nat.mod_eq_of_lt
-    have := usize_max_eq
-    omega
-  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeUsizeSlice,
-    core.slice.index.SliceIndexRangeUsizeSlice.get_mut]
-  have hcond : UScalar.cast UScalarTy.Usize offset ≤
-      core.num.Usize.wrapping_add (UScalar.cast UScalarTy.Usize offset) (Slice.len src) ∧
-      (core.num.Usize.wrapping_add (UScalar.cast UScalarTy.Usize offset) (Slice.len src)).val ≤
-        out.length := ⟨by scalar_tac, by omega⟩
-  rw [ite_eq_left hcond]
-  simp only [bind_ok, uncurry_apply_pair]
-  unfold core.slice.Slice.copy_from_slice
-  have hl : (Slice.from (out.val.slice (UScalar.cast .Usize offset).val
-      (core.num.Usize.wrapping_add (UScalar.cast .Usize offset) (Slice.len src)).val)
-      (by scalar_tac)).len = src.len := by
-    apply UScalar.eq_of_val_eq
-    have e1 : out.length = out.val.length := rfl
-    have e2 : src.length = src.val.length := rfl
-    simp only [Slice.len_val, Slice.length, Slice.from_val, List.slice_length, hc, hs]
-    omega
-  simp only [hl, ↓reduceIte, bind_ok, WP.spec_ok, uncurry_apply_pair]
-  rw [dite_eq_left (by simp only [hc, hs, Slice.length]; omega)]
-  simp [hc]
+  step with u64_to_usize_spec as ⟨o, ho⟩
+  cases o with
+  | none => exfalso; omega
+  | some start =>
+    simp only [lift, bind_ok]
+    have hchk := Usize.checked_add_bv_spec start (Slice.len src)
+    cases hadd : Usize.checked_add start (Slice.len src) with
+    | none =>
+      rw [hadd] at hchk
+      have h1 : (Slice.len src).val = src.length := by simp
+      omega
+    | some stop =>
+      rw [hadd] at hchk
+      have hs : stop.val = offset.val + src.length := by
+        have h1 : (Slice.len src).val = src.length := by simp
+        omega
+      simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeUsizeSlice.get_mut]
+      have hcond : start ≤ stop ∧ stop.val ≤ out.length := ⟨by scalar_tac, by omega⟩
+      rw [ite_eq_left hcond]
+      simp only [bind_ok, uncurry_apply_pair]
+      unfold core.slice.Slice.copy_from_slice
+      have hl : (Slice.from (out.val.slice start.val stop.val) (by scalar_tac)).len = src.len := by
+        apply UScalar.eq_of_val_eq
+        have e1 : out.length = out.val.length := rfl
+        have e2 : src.length = src.val.length := rfl
+        simp only [Slice.len_val, Slice.length, Slice.from_val, List.slice_length, ho, hs]
+        omega
+      simp only [hl, ↓reduceIte, bind_ok, WP.spec_ok]
+      rw [dite_eq_left (by simp only [ho, hs, Slice.length]; omega)]
+      simp [ho]
 
 theorem pack_cons (p : Nat) (f : Field) (fs : Schema) (b : Bytes) (bs : Value) :
     pack p (f :: fs) (b :: bs) =
@@ -456,85 +452,91 @@ theorem encode_spec (e : codec.Xcdr2Encoder) (limit : Nat) (hw : WireOK e.wire l
       have hpad4 := padding_lt (bodyLength 8 s)
       have hfl := frame_length P
       rw [hP] at hfl
-      simp only [lift, bind_ok, cast_u64_usize]
-      split
-      · rename_i hgt
+      apply WP.spec_bind (u64_to_usize_spec x)
+      intro olen holen
+      cases olen with
+      | none =>
         apply (WP.spec_ok _).mpr
         refine ⟨⟨_, henc, ?_⟩, rfl⟩
-        rw [hfl]
-        have h1 : (UScalar.cast .U64 (Slice.len out)).val < x.val := by scalar_tac
-        rw [cast_u64_usize] at h1
-        simp only [Slice.len_val] at h1
-        rw [hxv, extent] at h1
+        have hmax := slice_len_le_max out
+        rw [hfl, ← extent, ← hxv]
         omega
-      · rename_i hgt
-        have hxle : x.val ≤ out.length := by
-          have h1 : x.val ≤ (UScalar.cast .U64 (Slice.len out)).val := by scalar_tac
-          rw [cast_u64_usize] at h1
-          simpa using h1
-        step with size_class_body_length_spec as ⟨i5, hi5⟩
-        step with encoded_new_spec as ⟨o, ho⟩
-        cases o with
-        | none => exfalso; rw [hi5, hbody] at ho; omega
-        | some enc =>
-          obtain ⟨hbl, hok⟩ := ho
-          have hblv : enc.delimiter.val = bodyLength 8 s := by rw [hbl, hi5, hbody]
-          simp only [lift, bind_ok]
-          have hck : (UScalar.cast .Usize x).val = x.val :=
-            cast_usize_le x (n := out.length) hxle (slice_len_le_max out)
-          simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeToUsizeSlice,
-            core.slice.index.SliceIndexRangeToUsizeSlice.get_mut]
-          rw [ite_eq_left (by rw [hck]; exact hxle)]
-          simp only [bind_ok, uncurry_apply_pair]
-          apply WP.spec_bind (core.slice.Slice.fill.spec core.clone.CloneU8 _ 0#u8 (by
-            simp [core.clone.CloneU8, core.clone.impls.CloneU8.clone]))
-          intro frame1 ⟨hfl1, hfv1⟩
-          have hfl1' : frame1.length = (UScalar.cast .Usize x).val := by
-            rw [hfl1]; simp [Slice.length, List.slice_length, hck]; omega
-          simp only [hfl1', ↓reduceDIte, lift, bind_ok]
-          set out1 : Slice U8 := Slice.from (out.val.setSlice! 0 frame1.val) (by simp) with hout1
-          have hext8 : 8 ≤ x.val := by rw [hxv, extent]; omega
-          have hlen1 : out1.length = out.length := by simp [hout1, Slice.length]
-          have hoct1 : octets out1.val = [] ++ List.replicate x.val 0 ++ octets (out.val.drop x.val) := by
-            simp only [hout1, Slice.from_val]
-            have hf1 : frame1.val.length = x.val := hfl1'.trans hck
-            have hol : out.val.length = out.length := rfl
-            rw [setSlice_eq _ _ _ (by rw [hf1]; omega),
-              hfv1, octets_append, octets_append]
-            simp [octets, octets_replicate, Slice.length, List.slice_length, hck, Nat.min_eq_left hxle]
-          step with encoded_header_spec as ⟨hd, hhd, _⟩
-          have hhead : octets hd.val = headerOctets (bodyLength 8 s) := by rw [hhd, hblv]
-          have hh8 : (Array.to_slice hd).length = 8 := by simp [Array.to_slice]
-          apply WP.spec_bind (place_spec out1 0#u64 (Array.to_slice hd) (by
-            rw [show ((0#u64 : U64).val) = 0 by simp, hh8, hlen1]; omega))
-          intro out2 hout2
-          have hoct2 : octets out2.val = octets hd.val ++
-              List.replicate (x.val - 8) 0 ++ octets (out.val.drop x.val) := by
-            rw [hout2, octets_setSlice, hoct1]
-            have := setSlice_zeros ([] : Bytes) (octets (out.val.drop x.val))
-              (octets (Array.to_slice hd).val) 0 x.val 0 (by simp [Array.to_slice]; omega)
-            simp only [List.length_nil, Nat.add_zero, List.replicate_zero, List.append_nil,
-              List.nil_append] at this
-            simp only [show ((0#u64 : U64).val) = 0 by simp, List.nil_append]
-            rw [this]
-            simp [Array.to_slice]
-          apply WP.spec_bind (pack_spec fields values fields.length 0#usize 0#u64 out2
-            (octets hd.val) (octets (out.val.drop x.val)) (x.val - 8) (by simp) hlen
-            (by rw [h0, List.drop_zero, List.drop_zero]; exact hadm)
-            (by rw [h0, List.drop_zero]; simp; rw [← hs]; omega)
-            (by rw [hhead]; simp [headerOctets, writeLE])
-            (by rw [h0, List.drop_zero]; simp; rw [← hs, hxv, extent]; omega) hoct2)
-          intro out3 hout3
-          rw [h0, List.drop_zero, List.drop_zero, show ((0#u64 : U64).val) = 0 by simp,
-            Nat.add_zero, ← hs, ← hPdef] at hout3
+      | some length =>
+        simp only at holen
+        by_cases hgt : length > Slice.len out
+        · simp only [hgt, ↓reduceIte]
           apply (WP.spec_ok _).mpr
-          have hfx : (frame P).length = x.val := by rw [hfl, hxv, extent]
-          refine ⟨frame P, henc, by rw [hck, hfx], by rw [hfx, hxv], ?_⟩
-          rw [hout3, hhead, hfx, frame_eq, hP]
-          have : x.val - 8 - bodyLength 8 s = padding (bodyLength 8 s) := by
-            rw [hxv, extent]; omega
-          rw [this]
-          simp [List.append_assoc]
+          refine ⟨⟨_, henc, ?_⟩, rfl⟩
+          rw [hfl]
+          have h1 : (Slice.len out).val < length.val := by scalar_tac
+          simp only [Slice.len_val] at h1
+          rw [holen, hxv, extent] at h1
+          omega
+        · simp only [hgt, ↓reduceIte]
+          have hxle : x.val ≤ out.length := by
+            have h1 : length.val ≤ (Slice.len out).val := by scalar_tac
+            rw [holen] at h1
+            simpa using h1
+          step with size_class_body_length_spec as ⟨i5, hi5⟩
+          step with encoded_new_spec as ⟨o, ho⟩
+          cases o with
+          | none => exfalso; rw [hi5, hbody] at ho; omega
+          | some enc =>
+            obtain ⟨hbl, _⟩ := ho
+            have hblv : enc.delimiter.val = bodyLength 8 s := by rw [hbl, hi5, hbody]
+            simp only [core.slice.Slice.get_mut,
+              core.slice.index.SliceIndexRangeToUsizeSlice.get_mut]
+            rw [ite_eq_left (by rw [holen]; exact hxle)]
+            simp only [bind_ok, uncurry_apply_pair]
+            apply WP.spec_bind (core.slice.Slice.fill.spec core.clone.CloneU8 _ 0#u8 (by
+              simp [core.clone.impls.CloneU8.clone]))
+            intro frame1 ⟨hfl1, hfv1⟩
+            have hfl1' : frame1.length = length.val := by
+              rw [hfl1]; simp [Slice.length, holen]; omega
+            simp only [hfl1', ↓reduceDIte, lift, bind_ok]
+            set out1 : Slice U8 := Slice.from (out.val.setSlice! 0 frame1.val) (by simp) with hout1
+            have hext8 : 8 ≤ x.val := by rw [hxv, extent]; omega
+            have hlen1 : out1.length = out.length := by simp [hout1, Slice.length]
+            have hoct1 : octets out1.val = [] ++ List.replicate x.val 0 ++ octets (out.val.drop x.val) := by
+              simp only [hout1, Slice.from_val]
+              have hf1 : frame1.val.length = x.val := hfl1'.trans holen
+              have hol : out.val.length = out.length := rfl
+              rw [setSlice_eq _ _ _ (by rw [hf1]; omega),
+                hfv1, octets_append, octets_append]
+              simp [octets, Slice.length, holen, Nat.min_eq_left hxle]
+            step with encoded_header_spec as ⟨hd, hhd, _⟩
+            have hhead : octets hd.val = headerOctets (bodyLength 8 s) := by rw [hhd, hblv]
+            have hh8 : (Array.to_slice hd).length = 8 := by simp [Array.to_slice]
+            apply WP.spec_bind (place_spec out1 0#u64 (Array.to_slice hd) (by
+              rw [show ((0#u64 : U64).val) = 0 by simp, hh8, hlen1]; omega))
+            intro out2 hout2
+            have hoct2 : octets out2.val = octets hd.val ++
+                List.replicate (x.val - 8) 0 ++ octets (out.val.drop x.val) := by
+              rw [hout2, octets_setSlice, hoct1]
+              have := setSlice_zeros ([] : Bytes) (octets (out.val.drop x.val))
+                (octets (Array.to_slice hd).val) 0 x.val 0 (by simp [Array.to_slice]; omega)
+              simp only [List.length_nil, Nat.add_zero, List.replicate_zero, List.append_nil,
+                List.nil_append] at this
+              simp only [show ((0#u64 : U64).val) = 0 by simp, List.nil_append]
+              rw [this]
+              simp [Array.to_slice]
+            apply WP.spec_bind (pack_spec fields values fields.length 0#usize 0#u64 out2
+              (octets hd.val) (octets (out.val.drop x.val)) (x.val - 8) (by simp) hlen
+              (by rw [h0, List.drop_zero, List.drop_zero]; exact hadm)
+              (by rw [h0, List.drop_zero]; simp; rw [← hs]; omega)
+              (by rw [hhead]; simp [headerOctets, writeLE])
+              (by rw [h0, List.drop_zero]; simp; rw [← hs, hxv, extent]; omega) hoct2)
+            intro out3 hout3
+            rw [h0, List.drop_zero, List.drop_zero, show ((0#u64 : U64).val) = 0 by simp,
+              Nat.add_zero, ← hs, ← hPdef] at hout3
+            apply (WP.spec_ok _).mpr
+            have hfx : (frame P).length = x.val := by rw [hfl, hxv, extent]
+            refine ⟨frame P, henc, by rw [holen, hfx], by rw [hfx, hxv], ?_⟩
+            rw [hout3, hhead, hfx, frame_eq, hP]
+            have : x.val - 8 - bodyLength 8 s = padding (bodyLength 8 s) := by
+              rw [hxv, extent]; omega
+            rw [this]
+            simp [List.append_assoc]
   · have hne : (Slice.len fields != Slice.len values) = true := by
       simp only [bne_iff_ne, ne_eq]; intro h; apply hlen; simpa using congrArg UScalar.val h
     simp only [hne, ↓reduceIte]

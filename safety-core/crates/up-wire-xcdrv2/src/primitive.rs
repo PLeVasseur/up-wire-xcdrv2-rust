@@ -7,6 +7,23 @@
 /// Every DHEADER value, field size and body length stays strictly below 2^32.
 pub(crate) const LENGTH_LIMIT: u64 = 0x1_0000_0000;
 
+/// Widens a `usize` to `u64`. Exact because `lib.rs` permits only 32-bit and 64-bit targets.
+#[must_use]
+pub(crate) const fn usize_to_u64(value: usize) -> u64 {
+    value as u64
+}
+
+/// Converts a `u64` offset to `usize`, returning `None` when it exceeds `usize::MAX`.
+#[must_use]
+pub(crate) const fn u64_to_usize(value: u64) -> Option<usize> {
+    let narrow = value as usize;
+    if usize_to_u64(narrow) == value {
+        Some(narrow)
+    } else {
+        None
+    }
+}
+
 /// Exactly the eleven fixed-width primitives. Signed and unsigned types remain distinct.
 #[must_use]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -40,7 +57,12 @@ impl Xcdr2Primitive {
     /// Wire width of one element in octets (`width`).
     #[must_use]
     pub const fn width(self) -> u64 {
-        self.byte_width() as u64
+        match self.byte_width() {
+            1 => 1,
+            2 => 2,
+            4 => 4,
+            _ => 8,
+        }
     }
 
     /// [`width`](Self::width) as one octet.
@@ -101,6 +123,20 @@ pub(crate) fn boolean_octets(octets: &[u8]) -> bool {
     let mut index = 0usize;
     while let Some(octet) = octets.get(index) {
         if *octet > 1 {
+            return false;
+        }
+        // Cannot wrap: `index < octets.len()`.
+        index = index.wrapping_add(1);
+    }
+    true
+}
+
+/// Whether every octet is zero.
+#[must_use]
+pub(crate) fn zero_octets(octets: &[u8]) -> bool {
+    let mut index = 0usize;
+    while let Some(octet) = octets.get(index) {
+        if *octet != 0 {
             return false;
         }
         // Cannot wrap: `index < octets.len()`.
@@ -222,7 +258,7 @@ impl<'a> Xcdr2Field<'a> {
     pub fn admits(&self, bits: &[u8]) -> bool {
         match self.size() {
             Some(size) => {
-                bits.len() as u64 == size
+                usize_to_u64(bits.len()) == size
                     && match self.kind {
                         Xcdr2Primitive::Boolean => boolean_octets(bits),
                         _ => true,
@@ -302,16 +338,9 @@ impl Xcdr2Encoded {
     #[must_use]
     pub const fn header(&self) -> [u8; 8] {
         let body_length = self.delimiter;
-        [
-            0,
-            9,
-            0,
-            padding(body_length) as u8,
-            body_length as u8,
-            (body_length >> 8) as u8,
-            (body_length >> 16) as u8,
-            (body_length >> 24) as u8,
-        ]
+        let [b0, b1, b2, b3, ..] = body_length.to_le_bytes();
+        let [pad, ..] = padding(body_length).to_le_bytes();
+        [0, 9, 0, pad, b0, b1, b2, b3]
     }
 
     /// DHEADER value: body octets including internal alignment, excluding headers and pad.

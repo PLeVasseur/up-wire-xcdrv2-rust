@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: Apache-2.0
+# PRODUCTION = NO-GO · SILICON_QUALIFICATION = NO-GO · ASIL-B = NO-GO
+# QEMU_EMULATED_ONLY · PRODUCT_QUALIFICATION_PASS = false
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - proven-from-scratch
+  pull_request:
+    branches:
+      - main
+      - proven-from-scratch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UP_DISCLOSURES: >-
+    PRODUCTION = NO-GO · SILICON_QUALIFICATION = NO-GO · ASIL-B = NO-GO ·
+    QEMU_EMULATED_ONLY · PRODUCT_QUALIFICATION_PASS = false
+
+jobs:
+  rust:
+    if: github.event_name != 'pull_request_target'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.88.0 and thumbv7em-none-eabihf target
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.88.0 --profile minimal \
+            --component rustfmt --component clippy \
+            --target thumbv7em-none-eabihf
+
+      - name: Run stock cargo fmt, clippy, test, doc, and bare-metal check
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustfmt +1.88.0 --edition 2021 --check \
+            verification/elf/probe.rs \
+            verification/elf/smoke.rs
+          cargo +1.88.0 fmt --manifest-path safety-core/Cargo.toml --check
+          cargo +1.88.0 clippy --manifest-path safety-core/Cargo.toml \
+            --locked --all-targets -- -D warnings
+          cargo +1.88.0 test --manifest-path safety-core/Cargo.toml --locked
+          RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc \
+            --manifest-path safety-core/Cargo.toml --locked --no-deps
+          cargo +1.88.0 check --manifest-path safety-core/Cargo.toml \
+            --locked --target thumbv7em-none-eabihf --lib
+
+      - name: Record mandatory disclosures
+        if: always()
+        shell: bash
+        run: |
+          printf '### rust\n> %s\n' "$UP_DISCLOSURES" \
+            >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+  lean:
+    if: github.event_name != 'pull_request_target'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LAKE_NO_CACHE: "1"
+      LAKE_ARTIFACT_CACHE: "false"
+      LAKE_RESTORE_ARTIFACTS: "false"
+      ELAN_AUTO_INSTALL: "0"
+      UV_USE_IO_URING: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: "PLeVasseur/up-verify-harness"
+          ref: "0ebdf12351a8223855d5aec1cd896e1a1322b2fd"
+          path: tools
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.elan
+            aeneas
+            repo/proofs/.lake/packages
+            repo/proofs/.lake/build
+          key: >-
+            lean-xcdrv2-${{ runner.os }}-${{ runner.arch }}-${{
+            hashFiles('repo/proofs/lean-toolchain', 'repo/proofs/lakefile.toml',
+            'repo/proofs/lake-manifest.json', 'repo/proofs/**/*.lean') }}
+          restore-keys: >-
+            lean-xcdrv2-${{ runner.os }}-${{ runner.arch }}-${{
+            hashFiles('repo/proofs/lean-toolchain', 'repo/proofs/lake-manifest.json') }}-
+
+      - name: Install elan, Lean toolchain, and pinned Aeneas Lean backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          case "$(uname -m)" in
+            x86_64)
+              triple=x86_64-unknown-linux-gnu
+              esha=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+              aarch=x86_64
+              asha=95f26748677273e24d451bc9e2e02367343121b0a6011b6f842f9f166b40ee97
+              ;;
+            aarch64 | arm64)
+              triple=aarch64-unknown-linux-gnu
+              esha=bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695
+              aarch=aarch64
+              asha=aef707d18c55927b5fc3f9bcf9b5f4d996827d8fbc97d18e3f446af4c4c7db77
+              ;;
+            *)
+              echo "::error::Unsupported arch: $(uname -m)"
+              exit 1
+              ;;
+          esac
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          if ! command -v elan >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 --proto-redir '=https' \
+              --connect-timeout 30 --max-time 300 --retry 2 \
+              -fsSL -o "$tmp/elan.tgz" \
+              "https://github.com/leanprover/elan/releases/download/v4.5.0/elan-${triple}.tar.gz"
+            printf '%s  %s\n' "$esha" "$tmp/elan.tgz" | sha256sum -c --strict -
+            tar -xzf "$tmp/elan.tgz" -C "$tmp" --no-same-owner --no-same-permissions
+            "$tmp/elan-init" -y --no-modify-path --default-toolchain none
+          fi
+          tc="$(tr -d '[:space:]' <repo/proofs/lean-toolchain)"
+          elan toolchain install "$tc"
+          elan default "$tc"
+          printf '%s\n' "$HOME/.elan/bin" >>"$GITHUB_PATH"
+          if [ ! -f aeneas/backends/lean/lakefile.lean ]; then
+            curl --proto '=https' --tlsv1.2 --proto-redir '=https' \
+              --connect-timeout 30 --max-time 300 --retry 2 \
+              -fsSL -o "$tmp/aeneas.tgz" \
+              "https://github.com/AeneasVerif/aeneas/releases/download/nightly-2026.12.21-6aaefc2/aeneas-linux-${aarch}.tar.gz"
+            printf '%s  %s\n' "$asha" "$tmp/aeneas.tgz" | sha256sum -c --strict -
+            mkdir -p aeneas
+            tar -xzf "$tmp/aeneas.tgz" -C aeneas --no-same-owner --no-same-permissions
+          fi
+
+      - name: Build proofs with stock Lake, paranoid 6-kernel replay, and UpLeanCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v bwrap >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          (
+            cd repo/proofs
+            env -u LAKE_NO_CACHE -u LAKE_ARTIFACT_CACHE -u LAKE_RESTORE_ARTIFACTS \
+              lake exe cache get
+            lake --no-cache --wfail build
+            lake env leanexport UpWireXcdr2CoreAllProofs -- \
+              UpWireXcdr2Core.Headline.size_class_new_refines \
+              UpWireXcdr2Core.Headline.xcdr2_wire_new_refines \
+              UpWireXcdr2Core.Headline.xcdr2_encoder_encode_into_refines \
+              UpWireXcdr2Core.Headline.xcdr2_decoder_decode_refines \
+              UpWireXcdr2Core.Headline.decoded_body_member_refines \
+              UpWireXcdr2Core.Headline.member_views_next_member_refines \
+              UpWireXcdr2Core.Headline.xcdr2_primitive_scalar_roundtrip \
+              UpWireXcdr2Core.Headline.xcdr2_primitive_encode_signed_refines \
+              UpWireXcdr2Core.Headline.xcdr2_primitive_decode_signed_refines \
+              UpWireXcdr2Core.Witness.xcdr2_encoder_encode_into_w \
+              UpWireXcdr2Core.Witness.xcdr2_decoder_decode_w \
+              UpWireXcdr2Core.Witness.xcdr2_primitive_scalar_roundtrip_w \
+              >"$tmp/scoped.ndjson"
+            lake check --from-export "$tmp/scoped.ndjson" --paranoid
+          )
+          (
+            cd tools/UpLeanCheck
+            lake --no-cache --wfail build
+          )
+          (
+            cd repo/proofs
+            lake env ../../tools/UpLeanCheck/.lake/build/bin/up-lean-check proofs \
+              --project . \
+              --non-neutral \
+              --root UpWireXcdr2CoreAllProofs
+          )
+
+      - name: Record mandatory disclosures
+        if: always()
+        shell: bash
+        run: |
+          printf '### lean\n> %s\n' "$UP_DISCLOSURES" \
+            >>"${GITHUB_STEP_SUMMARY:-/dev/null}"

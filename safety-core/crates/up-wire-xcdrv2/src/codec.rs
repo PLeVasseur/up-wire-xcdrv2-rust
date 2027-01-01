@@ -8,7 +8,10 @@
 //! views are then cut from that body (`materialize` without defaults).
 
 use crate::bounds::{body_length, CodecBounds, SetupError, SizeClass};
-use crate::primitive::{boolean_octets, Xcdr2Encoded, Xcdr2Field, Xcdr2Primitive};
+use crate::primitive::{
+    boolean_octets, u64_to_usize, usize_to_u64, zero_octets, Xcdr2Encoded, Xcdr2Field,
+    Xcdr2Primitive,
+};
 use crate::walk::{walk, write_members, MemberStep, MemberWrite};
 
 /// Reason an encode or decode call is refused. Nothing is published on refusal.
@@ -27,7 +30,7 @@ pub enum Xcdr2Error {
     OutputTooSmall,
     /// Fewer than eight octets, so no DHEADER is present.
     Truncated,
-    /// The first two octets are not `00 09`.
+    /// The four-octet encapsulation header is not canonical `00 09 00 <0..=3>`.
     Encapsulation,
     /// The length differs from eight plus the DHEADER plus the options padding count.
     LengthMismatch,
@@ -35,6 +38,8 @@ pub enum Xcdr2Error {
     Misaligned,
     /// The DHEADER matches no approved writer's body length.
     UnknownWriter,
+    /// An alignment gap or trailing padding octet is nonzero.
+    NonZeroPadding,
     /// A Boolean octet other than 0 or 1.
     InvalidBoolean,
 }
@@ -43,17 +48,23 @@ pub enum Xcdr2Error {
 impl core::fmt::Display for Xcdr2Error {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
-            Self::ValueCount => "value count differs from the member count",
-            Self::InvalidValue { index } => return pad_invalid_value(*index, f),
-            Self::OutputTooSmall => "output buffer is shorter than the frame",
-            Self::Truncated => "frame ends inside its eight-octet header",
-            Self::Encapsulation => "encapsulation is not appendable little-endian XCDR2",
-            Self::LengthMismatch => "frame length disagrees with its header",
-            Self::Misaligned => "frame length is not a multiple of four",
-            Self::UnknownWriter => "body length matches no approved writer",
-            Self::InvalidBoolean => "a Boolean octet is neither 0 nor 1",
-        })
+        match self {
+            Self::ValueCount => f.write_str("value count differs from the member count"),
+            Self::InvalidValue { index } => write!(
+                f,
+                "value for member {index} has the wrong length or an illegal Boolean"
+            ),
+            Self::OutputTooSmall => f.write_str("output buffer is shorter than the frame"),
+            Self::Truncated => f.write_str("frame ends inside its eight-octet header"),
+            Self::Encapsulation => {
+                f.write_str("encapsulation header is not canonical appendable little-endian XCDR2")
+            }
+            Self::LengthMismatch => f.write_str("frame length disagrees with its header"),
+            Self::Misaligned => f.write_str("frame length is not a multiple of four"),
+            Self::UnknownWriter => f.write_str("body length matches no approved writer"),
+            Self::NonZeroPadding => f.write_str("a padding octet is nonzero"),
+            Self::InvalidBoolean => f.write_str("a Boolean octet is neither 0 nor 1"),
+        }
     }
 }
 
@@ -159,13 +170,13 @@ impl MemberWrite for MemberValues<'_> {
 }
 
 /// Copy `octets` into `out` at `offset`. Leaves `out` unchanged when they do not fit.
-///
-/// Callers keep `offset + octets.len()` within `out`, so `offset` fits `usize`. A larger offset
-/// would be truncated by the cast on 32-bit targets.
 fn place(out: &mut [u8], offset: u64, octets: &[u8]) {
-    let start = offset as usize;
-    // A wrapped range is empty or out of bounds and is refused by `get_mut`.
-    let stop = start.wrapping_add(octets.len());
+    let Some(start) = u64_to_usize(offset) else {
+        return;
+    };
+    let Some(stop) = start.checked_add(octets.len()) else {
+        return;
+    };
     if let Some(target) = out.get_mut(start..stop) {
         target.copy_from_slice(octets);
     }
@@ -204,14 +215,16 @@ impl Xcdr2Encoder<'_> {
             Err(error) => return Err(error),
         }
         let extent = self.wire.sizes.extent();
-        if extent > out.len() as u64 {
+        let Some(length) = u64_to_usize(extent) else {
+            return Err(Xcdr2Error::OutputTooSmall);
+        };
+        if length > out.len() {
             return Err(Xcdr2Error::OutputTooSmall);
         }
-        // Unreachable refusals: setup bounds the body below 2^32 and the extent fits `out`.
+        // Unreachable refusal: setup bounds the body below 2^32.
         let Some(encoded) = Xcdr2Encoded::new(self.wire.sizes.body_length()) else {
             return Err(Xcdr2Error::OutputTooSmall);
         };
-        let length = extent as usize;
         match out.get_mut(..length) {
             Some(frame) => frame.fill(0),
             None => return Err(Xcdr2Error::OutputTooSmall),
@@ -240,13 +253,13 @@ pub(crate) fn delimiter(frame: &[u8]) -> u64 {
         .wrapping_add(octet(frame, 7) << 24)
 }
 
-/// Refuses each Boolean member of `body` with an octet other than 0 or 1 (`scan`).
-struct BooleanScan<'a> {
+/// Refuses any member with a nonzero alignment gap or a Boolean octet other than 0 or 1 (`scan`).
+struct BodyScan<'a> {
     fields: &'a [Xcdr2Field<'a>],
     body: &'a [u8],
 }
 
-impl MemberStep for BooleanScan<'_> {
+impl MemberStep for BodyScan<'_> {
     type Refusal = Xcdr2Error;
 
     fn step(&self, index: usize, cursor: u64) -> Result<u64, Xcdr2Error> {
@@ -256,8 +269,23 @@ impl MemberStep for BooleanScan<'_> {
         let Some((start, stop)) = field.placement(cursor) else {
             return Err(Xcdr2Error::InvalidBoolean);
         };
+        let (Some(gap_start), Some(field_start), Some(field_stop)) = (
+            u64_to_usize(cursor),
+            u64_to_usize(start),
+            u64_to_usize(stop),
+        ) else {
+            return Err(Xcdr2Error::InvalidBoolean);
+        };
+        match self.body.get(gap_start..field_start) {
+            Some(gap) => {
+                if !zero_octets(gap) {
+                    return Err(Xcdr2Error::NonZeroPadding);
+                }
+            }
+            None => return Err(Xcdr2Error::NonZeroPadding),
+        }
         if let Xcdr2Primitive::Boolean = field.kind {
-            match self.body.get(start as usize..stop as usize) {
+            match self.body.get(field_start..field_stop) {
                 Some(octets) => {
                     if !boolean_octets(octets) {
                         return Err(Xcdr2Error::InvalidBoolean);
@@ -273,25 +301,30 @@ impl MemberStep for BooleanScan<'_> {
 impl<'a> Xcdr2Decoder<'a> {
     /// Check `frame` and return a view of its body (`decode`, `bodyBytes`).
     ///
-    /// Checks in order: length at least eight, encapsulation `00 09`, length equal to eight
-    /// plus the DHEADER plus the options padding count, length a multiple of four, DHEADER
-    /// equal to the declared body length, and every Boolean octet. The final padding is never
-    /// part of the body.
+    /// Checks in order: length at least eight, canonical encapsulation header `00 09 00 <0..=3>`,
+    /// length equal to eight plus the DHEADER plus the options padding count, length a multiple of
+    /// four, DHEADER equal to the declared body length, zero trailing padding, and for every member
+    /// zero alignment-gap octets and legal Boolean octets. The final padding is never part of the
+    /// body.
     ///
     /// # Errors
     ///
     /// The first failing check, in the order of the [`Xcdr2Error`] variants from `Truncated` on.
     pub fn decode<'b>(&self, frame: &'b [u8]) -> Result<DecodedBody<'a, 'b>, Xcdr2Error> {
-        let length = frame.len() as u64;
+        let length = usize_to_u64(frame.len());
         if length < 8 {
             return Err(Xcdr2Error::Truncated);
         }
-        if octet(frame, 0) != 0 || octet(frame, 1) != 9 {
+        if octet(frame, 0) != 0
+            || octet(frame, 1) != 9
+            || octet(frame, 2) != 0
+            || octet(frame, 3) >= 4
+        {
             return Err(Xcdr2Error::Encapsulation);
         }
         let declared = delimiter(frame);
-        // Cannot wrap: the sum is below 2^33.
-        if length != declared.wrapping_add(8).wrapping_add(octet(frame, 3) % 4) {
+        // Cannot wrap: `declared < 2^32` and `octet(frame, 3) < 4`.
+        if length != declared.wrapping_add(8).wrapping_add(octet(frame, 3)) {
             return Err(Xcdr2Error::LengthMismatch);
         }
         if !length.is_multiple_of(4) {
@@ -301,11 +334,20 @@ impl<'a> Xcdr2Decoder<'a> {
             return Err(Xcdr2Error::UnknownWriter);
         }
         // The body ends within `frame` because `length >= declared + 8`.
-        let Some(body) = frame.get(8..declared.wrapping_add(8) as usize) else {
+        let Some(body_end) = u64_to_usize(declared.wrapping_add(8)) else {
             return Err(Xcdr2Error::LengthMismatch);
         };
+        let Some(body) = frame.get(8..body_end) else {
+            return Err(Xcdr2Error::LengthMismatch);
+        };
+        let Some(trailer) = frame.get(body_end..) else {
+            return Err(Xcdr2Error::LengthMismatch);
+        };
+        if !zero_octets(trailer) {
+            return Err(Xcdr2Error::NonZeroPadding);
+        }
         let fields = self.wire.members;
-        match walk(&BooleanScan { fields, body }, 0, fields.len(), 0) {
+        match walk(&BodyScan { fields, body }, 0, fields.len(), 0) {
             Ok(_) => Ok(DecodedBody {
                 wire: self.wire,
                 octets: body,
@@ -379,7 +421,10 @@ impl<'a, 'b> DecodedBody<'a, 'b> {
         let octets: &'b [u8] = self.octets;
         match body_length(fields, index) {
             Some(cursor) => match field.placement(cursor) {
-                Some((start, stop)) => octets.get(start as usize..stop as usize),
+                Some((start, stop)) => match (u64_to_usize(start), u64_to_usize(stop)) {
+                    (Some(a), Some(b)) => octets.get(a..b),
+                    _ => None,
+                },
                 None => None,
             },
             None => None,
@@ -431,11 +476,14 @@ impl<'b> MemberViews<'_, 'b> {
         let Some((start, stop)) = field.placement(self.cursor) else {
             return None;
         };
+        let (Some(a), Some(b)) = (u64_to_usize(start), u64_to_usize(stop)) else {
+            return None;
+        };
         let octets: &'b [u8] = self.body.octets;
         // Cannot wrap: `index < fields.len()`.
         self.index = self.index.wrapping_add(1);
         self.cursor = stop;
-        octets.get(start as usize..stop as usize)
+        octets.get(a..b)
     }
 }
 
@@ -460,46 +508,3 @@ impl ExactSizeIterator for MemberViews<'_, '_> {}
 
 #[cfg(not(charon))]
 impl core::iter::FusedIterator for MemberViews<'_, '_> {}
-
-/// Text of [`Xcdr2Error::InvalidValue`], built whole so that padding also covers the index.
-#[cfg(not(charon))]
-struct ErrorText {
-    /// Longer than the text with a 20-digit index.
-    octets: [u8; 96],
-    len: usize,
-}
-
-#[cfg(not(charon))]
-impl core::fmt::Write for ErrorText {
-    #[inline]
-    fn write_str(&mut self, text: &str) -> core::fmt::Result {
-        let end = self.len.saturating_add(text.len());
-        let Some(target) = self.octets.get_mut(self.len..end) else {
-            return Err(core::fmt::Error);
-        };
-        // Not `copy_from_slice`, whose length check would link a panic path.
-        for (slot, octet) in target.iter_mut().zip(text.as_bytes()) {
-            *slot = *octet;
-        }
-        self.len = end;
-        Ok(())
-    }
-}
-
-/// Displays [`Xcdr2Error::InvalidValue`] with its member index.
-#[cfg(not(charon))]
-#[inline]
-fn pad_invalid_value(index: usize, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-    let mut text = ErrorText {
-        octets: [0; 96],
-        len: 0,
-    };
-    core::fmt::Write::write_fmt(
-        &mut text,
-        format_args!("value for member {index} has the wrong length or an illegal Boolean"),
-    )?;
-    let Some(Ok(text)) = text.octets.get(..text.len).map(core::str::from_utf8) else {
-        return Err(core::fmt::Error);
-    };
-    f.pad(text)
-}

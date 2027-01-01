@@ -282,10 +282,18 @@ fn decoder_runs_checks_in_order() -> Outcome {
     assert_eq!(body.member(0), Some(&[0x34u8, 0x12][..]));
     assert_eq!(body.member(1), Some(&[1u8][..]));
     let (truncated, _) = good.split_at(7);
-    let refused: [(&[u8], Xcdr2Error); 6] = [
+    let refused: [(&[u8], Xcdr2Error); 9] = [
         (truncated, Xcdr2Error::Truncated),
         (
             &[1, 9, 0, 1, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::Encapsulation,
+        ),
+        (
+            &[0, 9, 1, 1, 3, 0, 0, 0, 0, 0, 1, 0],
+            Xcdr2Error::Encapsulation,
+        ),
+        (
+            &[0, 9, 0, 0x05, 3, 0, 0, 0, 0, 0, 1, 0],
             Xcdr2Error::Encapsulation,
         ),
         (
@@ -301,6 +309,10 @@ fn decoder_runs_checks_in_order() -> Outcome {
             Xcdr2Error::UnknownWriter,
         ),
         (
+            &[0, 9, 0, 1, 3, 0, 0, 0, 0, 0, 1, 0xAA],
+            Xcdr2Error::NonZeroPadding,
+        ),
+        (
             &[0, 9, 0, 1, 3, 0, 0, 0, 0, 0, 2, 0],
             Xcdr2Error::InvalidBoolean,
         ),
@@ -308,10 +320,17 @@ fn decoder_runs_checks_in_order() -> Outcome {
     for (frame, expected) in refused {
         assert_eq!(decoder.decode(frame), Err(expected));
     }
-    // Option bits other than the low two of octet three are ignored.
-    let options = [0u8, 9, 0xfc, 0x05, 3, 0, 0, 0, 0, 0, 1, 0];
-    let body = decoder.decode(&options).map_err(|_| "refused")?;
-    assert_eq!(body.as_bytes(), [0, 0, 1]);
+    // Nonzero internal alignment gap octets are refused as NonZeroPadding.
+    let gapped_fields = [
+        Xcdr2Field::array(b"b", Xcdr2Primitive::Boolean, &[]),
+        Xcdr2Field::array(b"n", Xcdr2Primitive::U16, &[]),
+    ];
+    let gapped_wire = Xcdr2Wire::new(BOUNDS, &gapped_fields).map_err(|_| "refused")?;
+    let bad_gap = [0u8, 9, 0, 0, 4, 0, 0, 0, 1, 0xFF, 0x34, 0x12];
+    assert_eq!(
+        gapped_wire.decoder().decode(&bad_gap),
+        Err(Xcdr2Error::NonZeroPadding)
+    );
     Ok(())
 }
 
@@ -346,6 +365,7 @@ fn equality_is_value_identity() -> Outcome {
         Xcdr2Error::LengthMismatch,
         Xcdr2Error::Misaligned,
         Xcdr2Error::UnknownWriter,
+        Xcdr2Error::NonZeroPadding,
         Xcdr2Error::InvalidBoolean,
     ];
     for (i, left) in codec.iter().enumerate() {

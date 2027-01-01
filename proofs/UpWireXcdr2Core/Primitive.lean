@@ -12,9 +12,44 @@ open Aeneas Aeneas.Std Result
 open UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unnecessarySimpa false
+
+/-- `usize_to_u64` preserves the natural value on every supported 32-bit or 64-bit target. -/
+@[step]
+theorem usize_to_u64_spec (x : Usize) :
+    primitive.usize_to_u64 x ⦃ r => r.val = x.val ⦄ := by
+  unfold primitive.usize_to_u64
+  simp only [WP.spec_ok, cast_u64_usize]
+
+/-- `u64_to_usize` succeeds with the exact value iff it fits `usize`. -/
+@[step]
+theorem u64_to_usize_spec (x : U64) :
+    primitive.u64_to_usize x ⦃ r =>
+      match r with
+      | none => Usize.max < x.val
+      | some u => u.val = x.val ⦄ := by
+  unfold primitive.u64_to_usize
+  simp only [lift, bind_ok]
+  step with usize_to_u64_spec as ⟨w, hw⟩
+  have hmod : (UScalar.cast .Usize x).val = x.val % UScalar.size .Usize := by
+    rw [UScalar.cast_val_eq, UScalar.size_def]
+  have hmax := usize_max_eq
+  by_cases hle : x.val ≤ Usize.max
+  · have hcast : (UScalar.cast .Usize x).val = x.val := by
+      rw [hmod]
+      exact Nat.mod_eq_of_lt (by omega)
+    have heq : w = x := UScalar.eq_of_val_eq (by rw [hw, hcast])
+    simp only [heq, ↓reduceIte, WP.spec_ok]
+    exact hcast
+  · have hlt : (UScalar.cast .Usize x).val < x.val := by
+      have hb : (UScalar.cast .Usize x).val < UScalar.size .Usize := by
+        rw [UScalar.size_def]
+        exact (UScalar.cast .Usize x).hBounds
+      omega
+    have hne : w ≠ x := fun h => by
+      have := congrArg UScalar.val h
+      omega
+    simp only [hne, ↓reduceIte, WP.spec_ok]
+    omega
 
 /-- Bits representable by a `Scalar k`. -/
 def Legal (k : Primitive) (n : Nat) : Prop := n < 2 ^ (8 * width k) ∧ (k = .boolean → n ≤ 1)
@@ -29,59 +64,27 @@ theorem byte_width_spec (k : primitive.Xcdr2Primitive) :
 /-! `width` widens `byte_width`'s octet: one evaluation lemma per kind. -/
 
 @[simp] theorem width_I8 : primitive.Xcdr2Primitive.impl.width .I8 = ok 1#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_U8 : primitive.Xcdr2Primitive.impl.width .U8 = ok 1#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_I16 : primitive.Xcdr2Primitive.impl.width .I16 = ok 2#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_U16 : primitive.Xcdr2Primitive.impl.width .U16 = ok 2#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_I32 : primitive.Xcdr2Primitive.impl.width .I32 = ok 4#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_U32 : primitive.Xcdr2Primitive.impl.width .U32 = ok 4#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_I64 : primitive.Xcdr2Primitive.impl.width .I64 = ok 8#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_U64 : primitive.Xcdr2Primitive.impl.width .U64 = ok 8#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_F32 : primitive.Xcdr2Primitive.impl.width .F32 = ok 4#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_F64 : primitive.Xcdr2Primitive.impl.width .F64 = ok 8#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
-
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 @[simp] theorem width_Boolean : primitive.Xcdr2Primitive.impl.width .Boolean = ok 1#u64 := by
-  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width,
-    lift]
-  rfl
+  simp [primitive.Xcdr2Primitive.impl.width, primitive.Xcdr2Primitive.impl.byte_width]; rfl
 
 @[step]
 theorem width_spec (k : primitive.Xcdr2Primitive) :
@@ -207,6 +210,17 @@ theorem boolean_octets_loop_unfold (i : Usize) (s : Slice U8) :
   funext r
   rcases r with j | x <;> rfl
 
+theorem zero_octets_loop_unfold (i : Usize) (s : Slice U8) :
+    primitive.zero_octets_loop i s =
+      (do let r ← primitive.zero_octets_loop.body s i
+          match r with
+          | ControlFlow.cont j => primitive.zero_octets_loop j s
+          | ControlFlow.done x => ok x) := by
+  rw [primitive.zero_octets_loop, loop.eq_1]
+  congr 1
+  funext r
+  rcases r with j | x <;> rfl
+
 theorem array_size_loop_unfold (i : Usize) (s : Slice U32) (v : U64) :
     primitive.array_size_loop i s v =
       (do let r ← primitive.array_size_loop.body s i v
@@ -231,8 +245,7 @@ theorem boolean_octets_loop_spec (s : Slice U8) :
   intro i ht hi hall
   rw [boolean_octets_loop_unfold]
   unfold primitive.boolean_octets_loop.body
-  simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice,
-    core.slice.index.Usize.get, bind_ok, Slice.getElem?_Usize_eq]
+  simp only [core.slice.Slice.get, core.slice.index.Usize.get, bind_ok, Slice.getElem?_Usize_eq]
   by_cases hin : i.val < s.length
   · have hlt : i.val < s.val.length := by simpa [Slice.length] using hin
     rw [List.getElem?_eq_getElem hlt]
@@ -270,6 +283,69 @@ theorem boolean_octets_spec (s : Slice U8) :
     primitive.boolean_octets s ⦃ r => r = (absBytes s).all (fun b => b == 0 || b == 1) ⦄ :=
   boolean_octets_loop_spec s _ 0#usize rfl (by simp) (by simp)
 
+/-! ## Zero padding octets -/
+
+theorem zero_octets_loop_spec (s : Slice U8) :
+    ∀ (t : Nat) (i : Usize), s.length - i.val = t → i.val ≤ s.length →
+      ((absBytes s).take i.val).all (fun b => b == 0) = true →
+      primitive.zero_octets_loop i s ⦃ r =>
+        r = (absBytes s).all (fun b => b == 0) ⦄ := by
+  intro t
+  induction t using Nat.strong_induction_on with
+  | _ t ih =>
+  intro i ht hi hall
+  rw [zero_octets_loop_unfold]
+  unfold primitive.zero_octets_loop.body
+  simp only [core.slice.Slice.get, core.slice.index.Usize.get, bind_ok, Slice.getElem?_Usize_eq]
+  by_cases hin : i.val < s.length
+  · have hlt : i.val < s.val.length := by simpa [Slice.length] using hin
+    rw [List.getElem?_eq_getElem hlt]
+    simp only
+    have htake : (absBytes s).take (i.val + 1) = (absBytes s).take i.val ++ [(s.val[i.val]).bv] := by
+      rw [List.take_succ_eq_append_getElem (by simpa using hin)]
+      simp [absBytes, octets]
+    have hz : ((s.val[i.val]).bv == 0) = decide ((s.val[i.val]).val = 0) := by
+      by_cases h0 : (s.val[i.val]).val = 0
+      · have hbv : (s.val[i.val]).bv = 0 := BitVec.eq_of_toNat_eq (by rw [u8_bv_toNat, h0]; rfl)
+        simp [hbv, h0]
+      · have hbv : (s.val[i.val]).bv ≠ 0 := fun h => h0 (by rw [← u8_bv_toNat, h]; rfl)
+        simp [h0]
+        exact hbv
+    split
+    · rename_i hne
+      simp only [bind_ok, WP.spec_ok]
+      symm
+      rw [List.all_eq_false]
+      refine ⟨(s.val[i.val]).bv, ?_, ?_⟩
+      · simp only [absBytes, octets]; exact List.mem_map.mpr ⟨_, List.getElem_mem hlt, rfl⟩
+      · rw [hz]
+        simp only [decide_eq_true_eq]
+        simp only [bne_iff_ne, ne_eq] at hne
+        intro h0
+        apply hne
+        apply UScalar.eq_of_val_eq
+        simpa using h0
+    · rename_i heq
+      simp only [lift, bind_ok]
+      simp only [bne_iff_ne, ne_eq, Decidable.not_not] at heq
+      have h0 : (s.val[i.val]).val = 0 := by simpa using congrArg UScalar.val heq
+      apply ih (s.length - (i.val + 1)) (by omega)
+      · rw [usize_succ i hin (slice_len_le_max s)]
+      · rw [usize_succ i hin (slice_len_le_max s)]; omega
+      · rw [usize_succ i hin (slice_len_le_max s), htake, List.all_append, hall]
+        simp only [List.all_cons, List.all_nil, Bool.and_true, hz, h0, decide_true]
+  · have hge : s.val.length ≤ i.val := by simp [Slice.length] at hin; omega
+    rw [List.getElem?_eq_none hge]
+    simp only [bind_ok, WP.spec_ok]
+    have : i.val = (absBytes s).length := by simp [Slice.length] at hi ⊢; omega
+    rw [this, List.take_length] at hall
+    exact hall.symm
+
+@[step]
+theorem zero_octets_spec (s : Slice U8) :
+    primitive.zero_octets s ⦃ r => r = (absBytes s).all (fun b => b == 0) ⦄ :=
+  zero_octets_loop_spec s _ 0#usize rfl (by simp) (by simp)
+
 /-! ## Member sizes -/
 
 theorem size_absField (f : primitive.Xcdr2Field) :
@@ -288,8 +364,7 @@ theorem array_size_loop_spec (s : Slice U32) (w : Nat) :
   intro i v ht hi hpos hv hv32
   rw [array_size_loop_unfold]
   unfold primitive.array_size_loop.body
-  simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice,
-    core.slice.index.Usize.get, bind_ok, Slice.getElem?_Usize_eq]
+  simp only [core.slice.Slice.get, core.slice.index.Usize.get, bind_ok, Slice.getElem?_Usize_eq]
   by_cases hin : i.val < s.length
   · have hlt : i.val < s.val.length := by simpa [Slice.length] using hin
     rw [List.getElem?_eq_getElem hlt]
@@ -424,12 +499,17 @@ theorem admits_spec (f : primitive.Xcdr2Field) (bits : Slice U8) :
     simp [this]
   | some v =>
     have ⟨hsz, hv⟩ := hs v rfl
-    simp only [lift, bind_ok, cast_u64_usize]
-    have hlen : (UScalar.cast .U64 (Slice.len bits) = v) ↔ bits.length = size (absField f) := by
+    step with usize_to_u64_spec as ⟨len64, hlen64⟩
+    have hlen : (len64 = v) ↔ bits.length = size (absField f) := by
       constructor
-      · intro h; have := congrArg UScalar.val h; rw [cast_u64_usize] at this
-        simpa [hv] using this
-      · intro h; apply UScalar.eq_of_val_eq; rw [cast_u64_usize, hv]; simpa using h
+      · intro h
+        have := congrArg UScalar.val h
+        rw [hlen64, Slice.len_val] at this
+        exact this.trans hv
+      · intro h
+        apply UScalar.eq_of_val_eq
+        rw [hlen64, Slice.len_val, hv]
+        exact h
     by_cases hb : bits.length = size (absField f)
     · rw [ite_eq_left (hlen.mpr hb)]
       have hbool : validBits (absField f) (absBytes bits) =
@@ -538,23 +618,35 @@ theorem encoded_header_spec (e : primitive.Xcdr2Encoded) :
     primitive.Xcdr2Encoded.impl.header e ⦃ a => octets a.val = headerOctets e.delimiter.val ∧
       ∀ body : Bytes, body.length = e.delimiter.val → octets a.val = (frame body).take 8 ⦄ := by
   unfold primitive.Xcdr2Encoded.impl.header
-  step as ⟨p, hp⟩
   simp only [lift, bind_ok]
-  step as ⟨a, ha⟩
-  step as ⟨b, hb⟩
-  step as ⟨c, hc⟩
-  suffices h : octets (Array.make 8#usize [0#u8, 9#u8, 0#u8, UScalar.cast .U8 p,
-      UScalar.cast .U8 e.delimiter, UScalar.cast .U8 a, UScalar.cast .U8 b,
-      UScalar.cast .U8 c]).val = headerOctets e.delimiter.val by
-    refine ⟨h, fun body hb => ?_⟩
-    rw [h, frame_take_eight, hb]
-  simp only [headerOctets, octets, Array.make, writeLE, List.map_cons, List.map_nil, u8_bv_eq,
-    UScalar.cast_val_eq, hp, ha, hb, hc, Nat.shiftRight_eq_div_pow, UScalarTy.numBits]
-  simp [Nat.div_div_eq_div_mul]
-  have e : ∀ x : U64, x.bv.toNat = x.val := fun _ => rfl
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, e, hp, ha, hb, hc,
-      Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul]
+  step as ⟨b0, hb0⟩
+  step as ⟨b1, hb1⟩
+  step as ⟨b2, hb2⟩
+  step as ⟨b3, hb3⟩
+  step as ⟨p, hp⟩
+  step as ⟨pad, hpad⟩
+  have h0 : b0.bv = BitVec.ofNat 8 e.delimiter.val := by
+    rw [hb0]
+    exact to_le_bytes_getElem_bv e.delimiter 0 (by omega)
+  have h1 : b1.bv = BitVec.ofNat 8 (e.delimiter.val / 256) := by
+    rw [hb1]
+    exact to_le_bytes_getElem_bv e.delimiter 1 (by omega)
+  have h2 : b2.bv = BitVec.ofNat 8 (e.delimiter.val / 256 / 256) := by
+    rw [hb2]
+    exact to_le_bytes_getElem_bv e.delimiter 2 (by omega)
+  have h3 : b3.bv = BitVec.ofNat 8 (e.delimiter.val / 256 / 256 / 256) := by
+    rw [hb3]
+    exact to_le_bytes_getElem_bv e.delimiter 3 (by omega)
+  have hp0 : pad.bv = BitVec.ofNat 8 (padding e.delimiter.val) := by
+    rw [hpad, ← hp]
+    exact to_le_bytes_getElem_bv p 0 (by omega)
+  have h : octets (Array.make 8#usize [0#u8, 9#u8, 0#u8, pad, b0, b1, b2, b3]).val =
+      headerOctets e.delimiter.val := by
+    simp only [headerOctets, octets, Array.make, Array.from_val, writeLE, List.map_cons,
+      List.map_nil, h0, h1, h2, h3, hp0]
+    rfl
+  refine ⟨h, fun body hb => ?_⟩
+  rw [h, frame_take_eight, hb]
 
 @[step]
 theorem encoded_body_length_spec (e : primitive.Xcdr2Encoded) :

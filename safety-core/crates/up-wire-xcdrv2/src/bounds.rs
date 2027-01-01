@@ -67,7 +67,7 @@ pub enum SetupError {
 impl core::fmt::Display for SetupError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::TooManyFields => "declaration has more than 268402688 members",
             Self::EmptyDimension => "a member has a zero dimension",
             Self::InvalidDefault => "a member default has the wrong length or an illegal Boolean",

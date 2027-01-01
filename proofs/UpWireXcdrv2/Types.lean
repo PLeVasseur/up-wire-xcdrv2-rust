@@ -47,7 +47,7 @@ inductive bounds.SetupError where
 | DuplicateName : bounds.SetupError
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Primitive]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 14:0-37:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 31:0-54:1
     Visibility: public -/
 @[discriminant isize]
 inductive primitive.Xcdr2Primitive where
@@ -64,7 +64,7 @@ inductive primitive.Xcdr2Primitive where
 | Boolean : primitive.Xcdr2Primitive
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Field]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 153:0-164:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 189:0-200:1
     Visibility: public -/
 structure primitive.Xcdr2Field where
   label : Slice Std.U8
@@ -102,7 +102,7 @@ structure bounds.MemberChecks where
   fields : Slice primitive.Xcdr2Field
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Error]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 17:0-40:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 20:0-45:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Xcdr2Error where
@@ -114,29 +114,30 @@ inductive codec.Xcdr2Error where
 | LengthMismatch : codec.Xcdr2Error
 | Misaligned : codec.Xcdr2Error
 | UnknownWriter : codec.Xcdr2Error
+| NonZeroPadding : codec.Xcdr2Error
 | InvalidBoolean : codec.Xcdr2Error
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Wire]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 67:0-70:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 78:0-81:1
     Visibility: public -/
 structure codec.Xcdr2Wire where
   members : Slice primitive.Xcdr2Field
   sizes : bounds.SizeClass
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Encoder]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 76:0-78:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 87:0-89:1
     Visibility: public -/
 structure codec.Xcdr2Encoder where
   wire : codec.Xcdr2Wire
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Decoder]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 84:0-86:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 95:0-97:1
     Visibility: public -/
 structure codec.Xcdr2Decoder where
   wire : codec.Xcdr2Wire
 
 /-- [up_wire_xcdrv2::codec::MemberValues]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 127:0-130:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 138:0-141:1 -/
 structure codec.MemberValues where
   fields : Slice primitive.Xcdr2Field
   values : Slice (Slice Std.U8)
@@ -148,26 +149,26 @@ structure walk.MemberWrite (Self : Type _) where
     × (Slice Std.U8))
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Encoded]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 284:0-287:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 320:0-323:1
     Visibility: public -/
 structure primitive.Xcdr2Encoded where
   delimiter : Std.U64
 
-/-- [up_wire_xcdrv2::codec::BooleanScan]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 244:0-247:1 -/
-structure codec.BooleanScan where
+/-- [up_wire_xcdrv2::codec::BodyScan]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 257:0-260:1 -/
+structure codec.BodyScan where
   fields : Slice primitive.Xcdr2Field
   body : Slice Std.U8
 
 /-- [up_wire_xcdrv2::codec::DecodedBody]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 346:0-349:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 388:0-391:1
     Visibility: public -/
 structure codec.DecodedBody where
   wire : codec.Xcdr2Wire
   octets : Slice Std.U8
 
 /-- [up_wire_xcdrv2::codec::MemberViews]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 417:0-423:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 462:0-468:1
     Visibility: public -/
 structure codec.MemberViews where
   body : codec.DecodedBody

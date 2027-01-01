@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0
-import UpWireXcdr2CoreAllProofs
+import UpWireXcdr2Core.Headline
 
 /-!
-# Non-vacuity witnesses (A01)
+# Non-vacuity witnesses
 
-Every A01 obligation (`verification/obligations.json`) is applied to concrete extracted values:
+Every refinement theorem in `UpWireXcdr2Core.Headline` is applied to concrete extracted values:
 one declaration with a single scalar `u16` member named `"a"` (body 2 octets, extent 12) within a
 64-octet bound, its wire, encoder and decoder, the value `01 02`, its 12-octet frame
 `00 09 00 02 02 00 00 00 01 02 00 00`, and a 12-octet zeroed output. Each premise
-(`WireOK`, `EncodedOK`, arity, bounds and layout facts) is proved, so no obligation is vacuous.
-`check-proofs` checks the shape of each witness in its kernel sweep.
+(`WireOK`, `BodyOK`, `ViewsOK`, `EncodedOK`, `ScalarOK`, arity, bounds and layout facts) is proved,
+so no theorem is vacuous.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -176,10 +176,12 @@ theorem scanB0 : (0#u64 : U64).val + bodyLength (8 + (0#u64 : U64).val)
   rw [Nat.add_zero, List.drop_zero, bodyLen0, bits0_len]
 
 theorem bodyOK0 : BodyOK body0 64 := by
-  refine ⟨wireOK0, ?_, ?_⟩
+  refine ⟨wireOK0, ?_, ?_, ?_⟩
   · show bits0.length = bodyLength 8 (absSchema fields0.val)
     rw [bodyLen0, bits0_len]
   · show scan 8 (absSchema fields0.val) (absBytes bits0) = true
+    rw [absSchema0, absBits0]; decide
+  · show zeroGaps 8 (absSchema fields0.val) (absBytes bits0) = true
     rw [absSchema0, absBits0]; decide
 
 theorem viewsOK0 : ViewsOK views0 64 := by
@@ -194,6 +196,12 @@ theorem width0 : (2#u64 : U64).val = width fieldA.kind := rfl
 
 theorem dimsA : fieldA.dimensions = dims0.val.map (·.val) := rfl
 
+theorem usize_to_u64_w : type_of% (usize_to_u64_refines 2#usize) :=
+  usize_to_u64_refines 2#usize
+
+theorem u64_to_usize_w : type_of% (u64_to_usize_refines 2#u64) :=
+  u64_to_usize_refines 2#u64
+
 theorem xcdr2_primitive_width_w : type_of% (xcdr2_primitive_width_refines .U16) :=
   xcdr2_primitive_width_refines .U16
 
@@ -203,14 +211,17 @@ theorem xcdr2_primitive_byte_width_w : type_of% (xcdr2_primitive_byte_width_refi
 theorem xcdr2_primitive_gap_w : type_of% (xcdr2_primitive_gap_refines .U16 3#u64 fieldA rfl) :=
   xcdr2_primitive_gap_refines .U16 3#u64 fieldA rfl
 
-theorem xcdr2_primitive_admits_w : type_of% (xcdr2_primitive_admits_anchored .U16 513#u64) :=
-  xcdr2_primitive_admits_anchored .U16 513#u64
+theorem xcdr2_primitive_admits_w : type_of% (xcdr2_primitive_admits_refines .U16 513#u64) :=
+  xcdr2_primitive_admits_refines .U16 513#u64
 
 theorem padding_w : type_of% (padding_refines 2#u64) :=
   padding_refines 2#u64
 
-theorem boolean_octets_w : type_of% (boolean_octets_anchored bits0) :=
-  boolean_octets_anchored bits0
+theorem boolean_octets_w : type_of% (boolean_octets_refines bits0) :=
+  boolean_octets_refines bits0
+
+theorem zero_octets_w : type_of% (zero_octets_refines zeros12) :=
+  zero_octets_refines zeros12
 
 theorem array_size_w : type_of% (array_size_refines 2#u64 dims0 fieldA width0 dimsA) :=
   array_size_refines 2#u64 dims0 fieldA width0 dimsA
@@ -230,14 +241,14 @@ theorem xcdr2_field_admits_w : type_of% (xcdr2_field_admits_refines f0 bits0) :=
 theorem xcdr2_field_placement_w : type_of% (xcdr2_field_placement_refines f0 1#u64) :=
   xcdr2_field_placement_refines f0 1#u64
 
-theorem xcdr2_encoded_new_w : type_of% (xcdr2_encoded_new_anchored 2#u64) :=
-  xcdr2_encoded_new_anchored 2#u64
+theorem xcdr2_encoded_new_w : type_of% (xcdr2_encoded_new_refines 2#u64) :=
+  xcdr2_encoded_new_refines 2#u64
 
 theorem xcdr2_encoded_header_w : type_of% (xcdr2_encoded_header_refines e0) :=
   xcdr2_encoded_header_refines e0
 
-theorem xcdr2_encoded_body_length_w : type_of% (xcdr2_encoded_body_length_anchored e0) :=
-  xcdr2_encoded_body_length_anchored e0
+theorem xcdr2_encoded_body_length_w : type_of% (xcdr2_encoded_body_length_refines e0) :=
+  xcdr2_encoded_body_length_refines e0
 
 theorem xcdr2_encoded_padding_w : type_of% (xcdr2_encoded_padding_refines e0) :=
   xcdr2_encoded_padding_refines e0
@@ -254,47 +265,47 @@ theorem walk_layout_w : type_of% (walk_layout_refines fields0 0#usize 1#usize 0#
 theorem body_length_w : type_of% (body_length_refines fields0 1#usize count0) :=
   body_length_refines fields0 1#usize count0
 
-theorem label_absent_step_w : type_of% (label_absent_step_anchored fields0 lblA 0#usize 0#u64 hin0) :=
-  label_absent_step_anchored fields0 lblA 0#usize 0#u64 hin0
+theorem label_absent_step_w : type_of% (label_absent_step_refines fields0 lblA 0#usize 0#u64 hin0) :=
+  label_absent_step_refines fields0 lblA 0#usize 0#u64 hin0
 
-theorem walk_label_absent_w : type_of% (walk_label_absent_anchored fields0 lblA 0#usize 0#u64) :=
-  walk_label_absent_anchored fields0 lblA 0#usize 0#u64
+theorem walk_label_absent_w : type_of% (walk_label_absent_refines fields0 lblA 0#usize 0#u64) :=
+  walk_label_absent_refines fields0 lblA 0#usize 0#u64
 
-theorem distinct_names_step_w : type_of% (distinct_names_step_anchored fields0 0#usize 0#u64 hin0) :=
-  distinct_names_step_anchored fields0 0#usize 0#u64 hin0
+theorem distinct_names_step_w : type_of% (distinct_names_step_refines fields0 0#usize 0#u64 hin0) :=
+  distinct_names_step_refines fields0 0#usize 0#u64 hin0
 
-theorem walk_distinct_names_w : type_of% (walk_distinct_names_anchored fields0 0#usize 0#u64) :=
-  walk_distinct_names_anchored fields0 0#usize 0#u64
+theorem walk_distinct_names_w : type_of% (walk_distinct_names_refines fields0 0#usize 0#u64) :=
+  walk_distinct_names_refines fields0 0#usize 0#u64
 
-theorem member_checks_step_w : type_of% (member_checks_step_anchored fields0 0#usize 0#u64 hin0) :=
-  member_checks_step_anchored fields0 0#usize 0#u64 hin0
+theorem member_checks_step_w : type_of% (member_checks_step_refines fields0 0#usize 0#u64 hin0) :=
+  member_checks_step_refines fields0 0#usize 0#u64 hin0
 
-theorem walk_member_checks_w : type_of% (walk_member_checks_anchored fields0 0#usize 0#u64) :=
-  walk_member_checks_anchored fields0 0#usize 0#u64
+theorem walk_member_checks_w : type_of% (walk_member_checks_refines fields0 0#usize 0#u64) :=
+  walk_member_checks_refines fields0 0#usize 0#u64
 
 theorem size_class_new_w : type_of% (size_class_new_refines limits0 fields0) :=
   size_class_new_refines limits0 fields0
 
-theorem size_class_body_length_w : type_of% (size_class_body_length_anchored sc0) :=
-  size_class_body_length_anchored sc0
+theorem size_class_body_length_w : type_of% (size_class_body_length_refines sc0) :=
+  size_class_body_length_refines sc0
 
-theorem size_class_extent_w : type_of% (size_class_extent_anchored sc0) :=
-  size_class_extent_anchored sc0
+theorem size_class_extent_w : type_of% (size_class_extent_refines sc0) :=
+  size_class_extent_refines sc0
 
 theorem xcdr2_wire_new_w : type_of% (xcdr2_wire_new_refines limits0 fields0) :=
   xcdr2_wire_new_refines limits0 fields0
 
-theorem xcdr2_wire_fields_w : type_of% (xcdr2_wire_fields_anchored w0) :=
-  xcdr2_wire_fields_anchored w0
+theorem xcdr2_wire_fields_w : type_of% (xcdr2_wire_fields_refines w0) :=
+  xcdr2_wire_fields_refines w0
 
 theorem xcdr2_wire_size_class_w : type_of% (xcdr2_wire_size_class_refines w0 64 wireOK0) :=
   xcdr2_wire_size_class_refines w0 64 wireOK0
 
-theorem xcdr2_wire_encoder_w : type_of% (xcdr2_wire_encoder_anchored w0 64 wireOK0) :=
-  xcdr2_wire_encoder_anchored w0 64 wireOK0
+theorem xcdr2_wire_encoder_w : type_of% (xcdr2_wire_encoder_refines w0 64 wireOK0) :=
+  xcdr2_wire_encoder_refines w0 64 wireOK0
 
-theorem xcdr2_wire_decoder_w : type_of% (xcdr2_wire_decoder_anchored w0 64 wireOK0) :=
-  xcdr2_wire_decoder_anchored w0 64 wireOK0
+theorem xcdr2_wire_decoder_w : type_of% (xcdr2_wire_decoder_refines w0 64 wireOK0) :=
+  xcdr2_wire_decoder_refines w0 64 wireOK0
 
 theorem member_values_step_w : type_of% (member_values_step_refines fields0 values0 0#usize 0#u64 hin0 hinv0) :=
   member_values_step_refines fields0 values0 0#usize 0#u64 hin0 hinv0
@@ -302,8 +313,8 @@ theorem member_values_step_w : type_of% (member_values_step_refines fields0 valu
 theorem walk_member_values_w : type_of% (walk_member_values_refines fields0 values0 hlen0 0#usize 0#u64) :=
   walk_member_values_refines fields0 values0 hlen0 0#usize 0#u64
 
-theorem place_w : type_of% (place_anchored zeros12 0#u64 bits0 place0) :=
-  place_anchored zeros12 0#u64 bits0 place0
+theorem place_w : type_of% (place_refines zeros12 0#u64 bits0 place0) :=
+  place_refines zeros12 0#u64 bits0 place0
 
 theorem member_write_w : type_of% (member_write_refines fields0 values0 0#usize 0#u64 zeros12 (List.replicate 8 0) [] 4 hin0 hinv0 size0 legal0 step0 writeA0 writeM0 packOut0) :=
   member_write_refines fields0 values0 0#usize 0#u64 zeros12 (List.replicate 8 0) [] 4 hin0 hinv0 size0 legal0 step0 writeA0 writeM0 packOut0
@@ -314,17 +325,20 @@ theorem write_members_w : type_of% (write_members_refines fields0 values0 zeros1
 theorem xcdr2_encoder_encode_into_w : type_of% (xcdr2_encoder_encode_into_refines enc0 64 wireOK0 values0 zeros12) :=
   xcdr2_encoder_encode_into_refines enc0 64 wireOK0 values0 zeros12
 
-theorem octet_w : type_of% (octet_anchored frame0 3#usize) :=
-  octet_anchored frame0 3#usize
+theorem octet_w : type_of% (octet_refines frame0 3#usize) :=
+  octet_refines frame0 3#usize
 
 theorem delimiter_w : type_of% (delimiter_refines frame0 frame8) :=
   delimiter_refines frame0 frame8
 
-theorem boolean_scan_step_w : type_of% (boolean_scan_step_refines fields0 bits0 0#usize 0#u64 hin0 size0 step0 stepB0) :=
-  boolean_scan_step_refines fields0 bits0 0#usize 0#u64 hin0 size0 step0 stepB0
+private abbrev zeroUsize : Usize := 0#usize
+private abbrev zeroU64 : U64 := 0#u64
 
-theorem walk_boolean_scan_w : type_of% (walk_boolean_scan_refines fields0 bits0 0#usize 0#u64 sized0 bound0 scanB0) :=
-  walk_boolean_scan_refines fields0 bits0 0#usize 0#u64 sized0 bound0 scanB0
+theorem body_scan_step_w : type_of% (body_scan_step_refines fields0 bits0 zeroUsize zeroU64 hin0 size0 step0 stepB0) :=
+  body_scan_step_refines fields0 bits0 zeroUsize zeroU64 hin0 size0 step0 stepB0
+
+theorem walk_body_scan_w : type_of% (walk_body_scan_refines fields0 bits0 zeroUsize zeroU64 sized0 bound0 scanB0) :=
+  walk_body_scan_refines fields0 bits0 zeroUsize zeroU64 sized0 bound0 scanB0
 
 theorem xcdr2_decoder_decode_w : type_of% (xcdr2_decoder_decode_refines dec0 64 wireOK0 frame0) :=
   xcdr2_decoder_decode_refines dec0 64 wireOK0 frame0
@@ -341,8 +355,8 @@ theorem decoded_body_members_w : type_of% (decoded_body_members_refines body0 64
 theorem member_views_next_member_w : type_of% (member_views_next_member_refines views0 64 viewsOK0) :=
   member_views_next_member_refines views0 64 viewsOK0
 
-theorem encoded_scalar_as_bytes_w : type_of% (encoded_scalar_as_bytes_anchored element0 scalarOK0) :=
-  encoded_scalar_as_bytes_anchored element0 scalarOK0
+theorem encoded_scalar_as_bytes_w : type_of% (encoded_scalar_as_bytes_refines element0 scalarOK0) :=
+  encoded_scalar_as_bytes_refines element0 scalarOK0
 
 theorem xcdr2_primitive_encode_scalar_w : type_of% (xcdr2_primitive_encode_scalar_refines .U16 513#u64) :=
   xcdr2_primitive_encode_scalar_refines .U16 513#u64
@@ -368,65 +382,68 @@ theorem xcdr2_primitive_encode_unsigned_w : type_of% (xcdr2_primitive_encode_uns
 theorem xcdr2_primitive_decode_unsigned_w : type_of% (xcdr2_primitive_decode_unsigned_refines .U16 bits0) :=
   xcdr2_primitive_decode_unsigned_refines .U16 bits0
 
-theorem xcdr2_primitive_eq_w : type_of% (xcdr2_primitive_eq_anchored .U16 .Boolean) :=
-  xcdr2_primitive_eq_anchored .U16 .Boolean
+theorem slice_u8_eq_w : type_of% (slice_u8_eq_refines lblA lblA) :=
+  slice_u8_eq_refines lblA lblA
 
-theorem xcdr2_encoded_eq_w : type_of% (xcdr2_encoded_eq_anchored e0 e0) :=
-  xcdr2_encoded_eq_anchored e0 e0
+theorem xcdr2_primitive_eq_w : type_of% (xcdr2_primitive_eq_refines .U16 .Boolean) :=
+  xcdr2_primitive_eq_refines .U16 .Boolean
 
-theorem codec_bounds_eq_w : type_of% (codec_bounds_eq_anchored limits0 limits0) :=
-  codec_bounds_eq_anchored limits0 limits0
+theorem xcdr2_encoded_eq_w : type_of% (xcdr2_encoded_eq_refines e0 e0) :=
+  xcdr2_encoded_eq_refines e0 e0
 
-theorem size_class_eq_w : type_of% (size_class_eq_anchored sc0 sc0) :=
-  size_class_eq_anchored sc0 sc0
+theorem codec_bounds_eq_w : type_of% (codec_bounds_eq_refines limits0 limits0) :=
+  codec_bounds_eq_refines limits0 limits0
 
-theorem setup_error_eq_w : type_of% (setup_error_eq_anchored .DuplicateName .BodyTooLarge) :=
-  setup_error_eq_anchored .DuplicateName .BodyTooLarge
+theorem size_class_eq_w : type_of% (size_class_eq_refines sc0 sc0) :=
+  size_class_eq_refines sc0 sc0
 
-theorem xcdr2_error_eq_w : type_of% (xcdr2_error_eq_anchored .Truncated .Truncated) :=
-  xcdr2_error_eq_anchored .Truncated .Truncated
+theorem setup_error_eq_w : type_of% (setup_error_eq_refines .DuplicateName .BodyTooLarge) :=
+  setup_error_eq_refines .DuplicateName .BodyTooLarge
 
-theorem scalar_error_eq_w : type_of% (scalar_error_eq_anchored .OutOfRange .LengthMismatch) :=
-  scalar_error_eq_anchored .OutOfRange .LengthMismatch
+theorem xcdr2_error_eq_w : type_of% (xcdr2_error_eq_refines .Truncated .NonZeroPadding) :=
+  xcdr2_error_eq_refines .Truncated .NonZeroPadding
 
-theorem codec_bounds_clone_w : type_of% (codec_bounds_clone_anchored limits0) :=
-  codec_bounds_clone_anchored limits0
+theorem scalar_error_eq_w : type_of% (scalar_error_eq_refines .OutOfRange .LengthMismatch) :=
+  scalar_error_eq_refines .OutOfRange .LengthMismatch
 
-theorem size_class_clone_w : type_of% (size_class_clone_anchored sc0) :=
-  size_class_clone_anchored sc0
+theorem codec_bounds_clone_w : type_of% (codec_bounds_clone_refines limits0) :=
+  codec_bounds_clone_refines limits0
 
-theorem setup_error_clone_w : type_of% (setup_error_clone_anchored .DuplicateName) :=
-  setup_error_clone_anchored .DuplicateName
+theorem size_class_clone_w : type_of% (size_class_clone_refines sc0) :=
+  size_class_clone_refines sc0
 
-theorem xcdr2_error_clone_w : type_of% (xcdr2_error_clone_anchored .InvalidBoolean) :=
-  xcdr2_error_clone_anchored .InvalidBoolean
+theorem setup_error_clone_w : type_of% (setup_error_clone_refines .DuplicateName) :=
+  setup_error_clone_refines .DuplicateName
 
-theorem xcdr2_wire_clone_w : type_of% (xcdr2_wire_clone_anchored w0) :=
-  xcdr2_wire_clone_anchored w0
+theorem xcdr2_error_clone_w : type_of% (xcdr2_error_clone_refines .InvalidBoolean) :=
+  xcdr2_error_clone_refines .InvalidBoolean
 
-theorem xcdr2_encoder_clone_w : type_of% (xcdr2_encoder_clone_anchored enc0) :=
-  xcdr2_encoder_clone_anchored enc0
+theorem xcdr2_wire_clone_w : type_of% (xcdr2_wire_clone_refines w0) :=
+  xcdr2_wire_clone_refines w0
 
-theorem xcdr2_decoder_clone_w : type_of% (xcdr2_decoder_clone_anchored dec0) :=
-  xcdr2_decoder_clone_anchored dec0
+theorem xcdr2_encoder_clone_w : type_of% (xcdr2_encoder_clone_refines enc0) :=
+  xcdr2_encoder_clone_refines enc0
 
-theorem decoded_body_clone_w : type_of% (decoded_body_clone_anchored body0) :=
-  decoded_body_clone_anchored body0
+theorem xcdr2_decoder_clone_w : type_of% (xcdr2_decoder_clone_refines dec0) :=
+  xcdr2_decoder_clone_refines dec0
 
-theorem xcdr2_primitive_clone_w : type_of% (xcdr2_primitive_clone_anchored .Boolean) :=
-  xcdr2_primitive_clone_anchored .Boolean
+theorem decoded_body_clone_w : type_of% (decoded_body_clone_refines body0) :=
+  decoded_body_clone_refines body0
 
-theorem xcdr2_field_clone_w : type_of% (xcdr2_field_clone_anchored f0) :=
-  xcdr2_field_clone_anchored f0
+theorem xcdr2_primitive_clone_w : type_of% (xcdr2_primitive_clone_refines .Boolean) :=
+  xcdr2_primitive_clone_refines .Boolean
 
-theorem xcdr2_encoded_clone_w : type_of% (xcdr2_encoded_clone_anchored e0) :=
-  xcdr2_encoded_clone_anchored e0
+theorem xcdr2_field_clone_w : type_of% (xcdr2_field_clone_refines f0) :=
+  xcdr2_field_clone_refines f0
 
-theorem scalar_error_clone_w : type_of% (scalar_error_clone_anchored .LengthMismatch) :=
-  scalar_error_clone_anchored .LengthMismatch
+theorem xcdr2_encoded_clone_w : type_of% (xcdr2_encoded_clone_refines e0) :=
+  xcdr2_encoded_clone_refines e0
 
-theorem encoded_scalar_clone_w : type_of% (encoded_scalar_clone_anchored element0) :=
-  encoded_scalar_clone_anchored element0
+theorem scalar_error_clone_w : type_of% (scalar_error_clone_refines .LengthMismatch) :=
+  scalar_error_clone_refines .LengthMismatch
+
+theorem encoded_scalar_clone_w : type_of% (encoded_scalar_clone_refines element0) :=
+  encoded_scalar_clone_refines element0
 
 /-! ## End-to-end scalar round-trip witnesses (all eleven primitive kinds) -/
 

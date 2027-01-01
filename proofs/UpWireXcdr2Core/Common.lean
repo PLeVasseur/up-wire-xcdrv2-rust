@@ -21,7 +21,6 @@ open Aeneas Aeneas.Std Result
 open UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core
-set_option linter.unusedSimpArgs false
 
 theorem ok_of_spec {α} {m : Result α} {p : α → Prop} (h : WP.spec m p) : ∃ r, m = ok r ∧ p r := by
   revert h
@@ -141,7 +140,7 @@ theorem cast_u64_usize (x : Usize) : (UScalar.cast .U64 x).val = x.val := by
   apply Nat.mod_eq_of_lt
   have := x.hBounds
   rcases System.Platform.numBits_eq with h | h <;>
-    simp [UScalar.size, UScalarTy.numBits, h] at this ⊢ <;> omega
+    simp [UScalarTy.numBits, h] at this ⊢ <;> omega
 
 @[simp] theorem absBytes_length (s : Slice U8) : (absBytes s).length = s.length := by
   simp [absBytes, octets, Slice.length]
@@ -223,5 +222,46 @@ theorem writeLE_zero : ∀ (w : Nat), writeLE w 0 = List.replicate w 0
   | 0 => rfl
   | w + 1 => by simp [writeLE, writeLE_zero w, List.replicate_succ]
 
+theorem octets_toLEBytes : ∀ (m w : Nat) (b : BitVec w), w = 8 * m →
+    (BitVec.toLEBytes b).map (fun y => y) = writeLE m b.toNat
+  | 0, w, b, h => by subst h; simp [BitVec.toLEBytes, writeLE]
+  | m + 1, w, b, h => by
+    rw [BitVec.toLEBytes, ite_eq_left_of_eq_true _ _ (eq_true (show w > 0 by omega)), List.map_cons,
+      writeLE]
+    have ih := octets_toLEBytes m (w - 8) ((b >>> 8).setWidth (w - 8)) (by omega)
+    rw [List.map_id'] at ih ⊢
+    rw [ih]
+    congr 1
+    · apply BitVec.eq_of_toNat_eq
+      simp [BitVec.toNat_setWidth]
+    · congr 1
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      apply Nat.mod_eq_of_lt
+      have := b.isLt
+      have hw : (2 : Nat) ^ w = 2 ^ (w - 8) * 2 ^ 8 := by rw [← Nat.pow_add]; congr 1; omega
+      rw [hw] at this
+      exact Nat.div_lt_of_lt_mul (by simpa [Nat.mul_comm] using this)
+
+theorem to_le_bytes_octets (v : U64) :
+    octets (core.num.U64.to_le_bytes v).val = writeLE 8 v.val := by
+  simp only [octets, core.num.U64.to_le_bytes, Array.from_val, List.map_map]
+  have := octets_toLEBytes 8 64 v.bv rfl
+  simp only [List.map_id'] at this
+  have hid : (U8.bv ∘ UScalar.mk (ty := .U8)) = id := rfl
+  rw [hid, List.map_id, this]
+  rfl
+
+theorem to_le_bytes_getElem_bv (v : U64) (i : Nat) (hi : i < 8) :
+    ((core.num.U64.to_le_bytes v).val[i]'(by simp; exact hi)).bv =
+      (writeLE 8 v.val)[i]'(by rw [writeLE_length]; exact hi) := by
+  have h := to_le_bytes_octets v
+  have hget := congrArg (fun l => l[i]?) h
+  have h1 : (octets (core.num.U64.to_le_bytes v).val)[i]? =
+      some ((core.num.U64.to_le_bytes v).val[i]'(by simp; exact hi)).bv := by
+    simp [octets, hi]
+  have h2 : (writeLE 8 v.val)[i]? = some ((writeLE 8 v.val)[i]'(by rw [writeLE_length]; exact hi)) := by
+    rw [List.getElem?_eq_getElem]
+  rw [h1, h2, Option.some.injEq] at hget
+  exact hget
 
 end UpWireXcdr2Core

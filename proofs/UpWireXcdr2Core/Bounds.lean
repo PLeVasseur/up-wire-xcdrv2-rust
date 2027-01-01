@@ -15,16 +15,12 @@ open Aeneas Aeneas.Std Result
 open UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unnecessarySimpa false
 
 /-! ## Slice access -/
 
 theorem get_usize_eq {α} (s : Slice α) (i : Usize) :
     core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice α) s i = ok s.val[i.val]? := by
-  simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq]
+  simp [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq]
 
 theorem drop_cons {α} (l : List α) (i : Nat) (h : i < l.length) :
     l.drop i = l[i] :: l.drop (i + 1) := List.drop_eq_getElem_cons h
@@ -175,7 +171,7 @@ theorem label_eq_spec (a b : Slice U8) :
   · intro r hr
     cases r <;> simp_all
   · intro x y
-    simp only [core.cmp.PartialEqU8, liftFun2, core.cmp.impls.PartialEqU8.ne, WP.spec_ok]
+    simp only [liftFun2, core.cmp.impls.PartialEqU8.ne, WP.spec_ok]
     simp
 
 /-- The outcome of a check that leaves the cursor alone. -/
@@ -297,12 +293,11 @@ theorem contains_zero_spec (s : Slice U32) :
     core.slice.Slice.contains core.cmp.PartialEqU32 s 0#u32 ⦃ r =>
       r = decide (∃ d ∈ s.val, d.val = 0) ⦄ := by
   unfold core.slice.Slice.contains
-  simp only [core.cmp.PartialEqU32]
   generalize s.val = l
   induction l with
   | nil => exact (WP.spec_ok _).mpr (by simp)
   | cons d l ih =>
-    simp only [List.anyM, liftFun2, core.cmp.impls.PartialEqU32.eq, bind_ok]
+    simp only [List.anyM, liftFun2, core.cmp.impls.PartialEqU32.eq]
     by_cases hd : (0#u32 : U32) = d
     · have : d.val = 0 := by rw [← hd]; simp
       simp only [hd, decide_true, bind_tc_ok]

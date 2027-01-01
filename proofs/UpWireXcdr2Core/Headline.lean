@@ -20,6 +20,19 @@ namespace UpWireXcdr2Core.Headline
 
 /-! ## `primitive` -/
 
+/-- `primitive::usize_to_u64` -/
+theorem usize_to_u64_refines (x : Usize) :
+    ∃ r, primitive.usize_to_u64 x = ok r ∧ r.val = x.val :=
+  ok_of_spec (usize_to_u64_spec x)
+
+/-- `primitive::u64_to_usize` -/
+theorem u64_to_usize_refines (x : U64) :
+    ∃ r, primitive.u64_to_usize x = ok r ∧
+      match r with
+      | none => Usize.max < x.val
+      | some u => u.val = x.val :=
+  ok_of_spec (u64_to_usize_spec x)
+
 /-- `primitive::Xcdr2Primitive::width` -/
 theorem xcdr2_primitive_width_refines (k : primitive.Xcdr2Primitive) :
     ∃ r, primitive.Xcdr2Primitive.impl.width k = ok r ∧ r.val = width (absKind k) :=
@@ -51,6 +64,12 @@ theorem boolean_octets_refines (s : Slice U8) :
     ∃ r, primitive.boolean_octets s = ok r ∧
       r = (absBytes s).all (fun b => b == 0 || b == 1) :=
   ok_of_spec (boolean_octets_spec s)
+
+/-- `primitive::zero_octets` -/
+theorem zero_octets_refines (s : Slice U8) :
+    ∃ r, primitive.zero_octets s = ok r ∧
+      r = (absBytes s).all (fun b => b == 0) :=
+  ok_of_spec (zero_octets_spec s)
 
 /-- `primitive::array_size`, with the width of a member's element -/
 theorem array_size_refines (w : U64) (d : Slice U32) (f : Field)
@@ -368,28 +387,28 @@ theorem delimiter_refines (frame : Slice U8) (h : 8 ≤ frame.length) :
     ∃ r, codec.delimiter frame = ok r ∧ r.val = delimiter (absBytes frame) ∧ r.val < 2 ^ 32 :=
   ok_of_spec (delimiter_spec frame h)
 
-/-- `codec::BooleanScan::step` -/
-theorem boolean_scan_step_refines (fields : Slice primitive.Xcdr2Field) (body : Slice U8)
+/-- `codec::BodyScan::step` -/
+theorem body_scan_step_refines (fields : Slice primitive.Xcdr2Field) (body : Slice U8)
     (i : Usize) (c : U64) (hin : i.val < fields.val.length)
     (hsz : Sized (absField fields.val[i.val]))
     (hc : c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) < 2 ^ 32)
     (hb : c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) ≤ body.length) :
-    ∃ r, codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step ⟨fields, body⟩ i c = ok r ∧
-      if scan (8 + c.val) (absSchema [fields.val[i.val]]) ((absBytes body).drop c.val) = true
-      then ∃ d, r = .Ok d ∧
-        d.val = c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]])
-      else r = .Err .InvalidBoolean :=
+    ∃ r, codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step ⟨fields, body⟩ i c = ok r ∧
+      match scanRefusal (8 + c.val) (absSchema [fields.val[i.val]]) ((absBytes body).drop c.val) with
+      | none => ∃ d, r = .Ok d ∧
+          d.val = c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]])
+      | some e => r = .Err e :=
   ok_of_spec (scan_step_spec fields body i c hin hsz hc hb)
 
-/-- `walk::walk` over `codec::BooleanScan` -/
-theorem walk_boolean_scan_refines (fields : Slice primitive.Xcdr2Field) (body : Slice U8)
+/-- `walk::walk` over `codec::BodyScan` -/
+theorem walk_body_scan_refines (fields : Slice primitive.Xcdr2Field) (body : Slice U8)
     (i : Usize) (c : U64) (hsz : ∀ g ∈ absSchema (fields.val.drop i.val), Sized g)
     (hc : c.val + bodyLength (8 + c.val) (absSchema (fields.val.drop i.val)) < 2 ^ 32)
     (hb : c.val + bodyLength (8 + c.val) (absSchema (fields.val.drop i.val)) ≤ body.length) :
-    ∃ r, walk.walk codec.BooleanScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error ⟨fields, body⟩ i (Slice.len fields) c = ok r ∧
-      if scan (8 + c.val) (absSchema (fields.val.drop i.val)) ((absBytes body).drop c.val) = true
-      then ∃ d, r = .Ok d
-      else r = .Err .InvalidBoolean :=
+    ∃ r, walk.walk codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error ⟨fields, body⟩ i (Slice.len fields) c = ok r ∧
+      match scanRefusal (8 + c.val) (absSchema (fields.val.drop i.val)) ((absBytes body).drop c.val) with
+      | none => ∃ d, r = .Ok d
+      | some e => r = .Err e :=
   ok_of_spec (scan_walk_spec fields body _ i c rfl hsz hc hb)
 
 /-- `codec::Xcdr2Decoder::decode` -/
@@ -398,20 +417,24 @@ theorem xcdr2_decoder_decode_refines (d : codec.Xcdr2Decoder) (limit : Nat)
     ∃ r, codec.Xcdr2Decoder.impl.decode d frame = ok r ∧
       match r with
       | .Ok body => decodeRefusal (absSchema d.wire.members.val) (absBytes frame) = none ∧
+          canonicalOptions (absBytes frame) ∧ zeroTrailer (absBytes frame) = true ∧
           body.wire = d.wire ∧ BodyOK body limit ∧
           absBytes body.octets = bodyBytes (absBytes frame) ∧
           decode (single (absSchema d.wire.members.val) limit) (absBytes frame) =
             some (memberViews body)
       | .Err e => decodeRefusal (absSchema d.wire.members.val) (absBytes frame) = some e ∧
-          decode (single (absSchema d.wire.members.val) limit) (absBytes frame) = none :=
+          (canonicalOptions (absBytes frame) → zeroTrailer (absBytes frame) = true →
+            zeroGaps 8 (absSchema d.wire.members.val) (bodyBytes (absBytes frame)) = true →
+            decode (single (absSchema d.wire.members.val) limit) (absBytes frame) = none) :=
   ok_of_spec (decode_spec d limit hw frame)
 
 /-- `codec::DecodedBody::as_bytes` -/
 theorem decoded_body_as_bytes_refines (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit) :
     ∃ r, codec.DecodedBody.impl.as_bytes b = ok r ∧ r = b.octets ∧
       r.length = bodyLength 8 (absSchema b.wire.members.val) ∧
-      scan 8 (absSchema b.wire.members.val) (absBytes r) = true :=
-  ⟨b.octets, by simp [codec.DecodedBody.impl.as_bytes], rfl, hb.2.1, hb.2.2⟩
+      scan 8 (absSchema b.wire.members.val) (absBytes r) = true ∧
+      zeroGaps 8 (absSchema b.wire.members.val) (absBytes r) = true :=
+  ⟨b.octets, by simp [codec.DecodedBody.impl.as_bytes], rfl, hb.2.1, hb.2.2.1, hb.2.2.2⟩
 
 /-- `codec::DecodedBody::member` -/
 theorem decoded_body_member_refines (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit)
@@ -608,47 +631,68 @@ theorem xcdr2_primitive_decode_unsigned_refines (k : primitive.Xcdr2Primitive) (
 
 /-! ## Derived `PartialEq` implementations: `eq` is value identity -/
 
+/-- `core::slice::cmp::PartialEq<[u8]>` -/
+theorem slice_u8_eq_refines (a b : Slice U8) :
+    ∃ r, (Slice.Insts.CoreCmpPartialEqSlice core.cmp.PartialEqU8).eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (label_eq_spec a b)
+  exact ⟨r, h, by subst hr; simp⟩
+
 /-- `primitive::Xcdr2Primitive::eq` -/
 theorem xcdr2_primitive_eq_refines (a b : primitive.Xcdr2Primitive) :
-    ∃ r, primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (xcdr2_primitive_eq_spec a b)
+    ∃ r, (primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive).eq a b = ok r ∧
+      primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (xcdr2_primitive_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `primitive::Xcdr2Encoded::eq` -/
 theorem xcdr2_encoded_eq_refines (a b : primitive.Xcdr2Encoded) :
-    ∃ r, primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (xcdr2_encoded_eq_spec a b)
+    ∃ r, (primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded).eq a b = ok r ∧
+      primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (xcdr2_encoded_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `bounds::CodecBounds::eq` -/
 theorem codec_bounds_eq_refines (a b : bounds.CodecBounds) :
-    ∃ r, bounds.CodecBounds.Insts.CoreCmpPartialEqCodecBounds.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (codec_bounds_eq_spec a b)
+    ∃ r, (bounds.CodecBounds.Insts.CoreCmpPartialEqCodecBounds).eq a b = ok r ∧
+      bounds.CodecBounds.Insts.CoreCmpPartialEqCodecBounds.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (codec_bounds_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `bounds::SizeClass::eq` -/
 theorem size_class_eq_refines (a b : bounds.SizeClass) :
-    ∃ r, bounds.SizeClass.Insts.CoreCmpPartialEqSizeClass.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (size_class_eq_spec a b)
+    ∃ r, (bounds.SizeClass.Insts.CoreCmpPartialEqSizeClass).eq a b = ok r ∧
+      bounds.SizeClass.Insts.CoreCmpPartialEqSizeClass.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (size_class_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `bounds::SetupError::eq` -/
 theorem setup_error_eq_refines (a b : bounds.SetupError) :
-    ∃ r, bounds.SetupError.Insts.CoreCmpPartialEqSetupError.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (setup_error_eq_spec a b)
+    ∃ r, (bounds.SetupError.Insts.CoreCmpPartialEqSetupError).eq a b = ok r ∧
+      bounds.SetupError.Insts.CoreCmpPartialEqSetupError.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (setup_error_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `codec::Xcdr2Error::eq` -/
 theorem xcdr2_error_eq_refines (a b : codec.Xcdr2Error) :
-    ∃ r, codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (xcdr2_error_eq_spec a b)
+    ∃ r, (codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error).eq a b = ok r ∧
+      codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (xcdr2_error_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-- `scalar::ScalarError::eq` -/
 theorem scalar_error_eq_refines (a b : scalar.ScalarError) :
-    ∃ r, scalar.ScalarError.Insts.CoreCmpPartialEqScalarError.eq a b = ok r ∧
-      (r = true ↔ a = b) :=
-  ok_of_spec (scalar_error_eq_spec a b)
+    ∃ r, (scalar.ScalarError.Insts.CoreCmpPartialEqScalarError).eq a b = ok r ∧
+      scalar.ScalarError.Insts.CoreCmpPartialEqScalarError.eq a b = ok r ∧
+      (r = true ↔ a = b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (scalar_error_eq_spec a b)
+  exact ⟨r, h, h, hr⟩
 
 /-! ## Derived `Clone` implementations -/
 

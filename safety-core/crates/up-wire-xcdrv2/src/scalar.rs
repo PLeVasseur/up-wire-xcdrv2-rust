@@ -23,7 +23,7 @@ pub enum ScalarError {
 impl core::fmt::Display for ScalarError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::KindMismatch => "primitive is not of the requested scalar family",
             Self::OutOfRange => "value is not legal for the primitive",
             Self::LengthMismatch => "octet count differs from the primitive's width",
@@ -56,7 +56,7 @@ impl EncodedScalar {
     /// The element's octets, low-order octet first.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
-        match self.octets.get(..self.width as usize) {
+        match self.octets.get(..usize::from(self.width)) {
             Some(octets) => octets,
             // Unreachable: `encode_scalar` sets a width of at most eight.
             None => &[],
@@ -113,7 +113,7 @@ impl Xcdr2Primitive {
     /// [`ScalarError::LengthMismatch`] when `octets` is not exactly one element, then
     /// [`ScalarError::OutOfRange`] for a Boolean octet other than 0 and 1.
     pub fn decode_scalar(self, octets: &[u8]) -> Result<u64, ScalarError> {
-        if octets.len() as u64 != self.width() {
+        if octets.len() != usize::from(self.byte_width()) {
             return Err(ScalarError::LengthMismatch);
         }
         let mut value: u64 = 0;
@@ -153,14 +153,23 @@ impl Xcdr2Primitive {
         if !self.is_signed() {
             return Err(ScalarError::KindMismatch);
         }
-        // Narrow to the width and back. The value fits exactly when that changes nothing.
-        let (bits, narrowed) = match self.byte_width() {
-            1 => (value as u8 as u64, value as i8 as i64),
-            2 => (value as u16 as u64, value as i16 as i64),
-            4 => (value as u32 as u64, value as i32 as i64),
-            _ => (value as u64, value),
+        let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
+        let (in_range, bits) = match self.byte_width() {
+            1 => (
+                value >= -128 && value <= 127,
+                u64::from_le_bytes([b0, 0, 0, 0, 0, 0, 0, 0]),
+            ),
+            2 => (
+                value >= -32_768 && value <= 32_767,
+                u64::from_le_bytes([b0, b1, 0, 0, 0, 0, 0, 0]),
+            ),
+            4 => (
+                value >= -2_147_483_648 && value <= 2_147_483_647,
+                u64::from_le_bytes([b0, b1, b2, b3, 0, 0, 0, 0]),
+            ),
+            _ => (true, u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])),
         };
-        if narrowed != value {
+        if !in_range {
             return Err(ScalarError::OutOfRange);
         }
         self.encode_scalar(bits)
@@ -180,11 +189,12 @@ impl Xcdr2Primitive {
             Ok(bits) => bits,
             Err(error) => return Err(error),
         };
+        let [b0, b1, b2, b3, b4, b5, b6, b7] = bits.to_le_bytes();
         Ok(match self.byte_width() {
-            1 => bits as u8 as i8 as i64,
-            2 => bits as u16 as i16 as i64,
-            4 => bits as u32 as i32 as i64,
-            _ => bits as i64,
+            1 => i64::from(i8::from_le_bytes([b0])),
+            2 => i64::from(i16::from_le_bytes([b0, b1])),
+            4 => i64::from(i32::from_le_bytes([b0, b1, b2, b3])),
+            _ => i64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]),
         })
     }
 
