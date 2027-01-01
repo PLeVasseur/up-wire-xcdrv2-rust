@@ -1,0 +1,63 @@
+error[E0603]: module `bounds` is private
+ --> tests/ui/xcdr2_internals_private.rs:2:21
+  |
+2 | use up_wire_xcdrv2::bounds::MEMBER_LIMIT;
+  |                     ^^^^^^ private module
+  |
+note: the module `bounds` is defined here
+ --> $UP_WIRE_XCDRV2/src/lib.rs
+  |
+  | mod bounds;
+  | ^^^^^^^^^^
+
+error[E0603]: module `codec` is private
+ --> tests/ui/xcdr2_internals_private.rs:3:21
+  |
+3 | use up_wire_xcdrv2::codec::delimiter;
+  |                     ^^^^^ private module
+  |
+note: the module `codec` is defined here
+ --> $UP_WIRE_XCDRV2/src/lib.rs
+  |
+  | mod codec;
+  | ^^^^^^^^^
+
+error[E0603]: module `primitive` is private
+ --> tests/ui/xcdr2_internals_private.rs:4:21
+  |
+4 | use up_wire_xcdrv2::primitive::LENGTH_LIMIT;
+  |                     ^^^^^^^^^ private module
+  |
+note: the module `primitive` is defined here
+ --> $UP_WIRE_XCDRV2/src/lib.rs
+  |
+  | mod primitive;
+  | ^^^^^^^^^^^^^
+
+error[E0603]: module `scalar` is private
+ --> tests/ui/xcdr2_internals_private.rs:5:21
+  |
+5 | use up_wire_xcdrv2::scalar::EncodedScalar;
+  |                     ^^^^^^  ------------- struct `EncodedScalar` is not publicly re-exported
+  |                     |
+  |                     private module
+  |
+note: the module `scalar` is defined here
+ --> $UP_WIRE_XCDRV2/src/lib.rs
+  |
+  | mod scalar;
+  | ^^^^^^^^^^
+
+error[E0603]: module `walk` is private
+ --> tests/ui/xcdr2_internals_private.rs:6:21
+  |
+6 | use up_wire_xcdrv2::walk::MemberStep;
+  |                     ^^^^  ---------- trait `MemberStep` is not publicly re-exported
+  |                     |
+  |                     private module
+  |
+note: the module `walk` is defined here
+ --> $UP_WIRE_XCDRV2/src/lib.rs
+  |
+  | mod walk;
+  | ^^^^^^^^

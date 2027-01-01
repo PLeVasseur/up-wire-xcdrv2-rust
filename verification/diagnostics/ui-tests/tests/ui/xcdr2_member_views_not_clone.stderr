@@ -1,0 +1,37 @@
+error[E0277]: the trait bound `MemberViews<'_, '_>: Copy` is not satisfied
+  --> tests/ui/xcdr2_member_views_not_clone.rs:13:18
+   |
+13 |     require_copy(body.members());
+   |     ------------ ^^^^^^^^^^^^^^ the trait `Copy` is not implemented for `MemberViews<'_, '_>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/xcdr2_member_views_not_clone.rs:4:20
+   |
+ 4 | fn require_copy<T: Copy>(_: T) {}
+   |                    ^^^^ required by this bound in `require_copy`
+help: consider removing this method call, as the receiver has type `DecodedBody<'_, '_>` and `DecodedBody<'_, '_>: Copy` trivially holds
+   |
+13 -     require_copy(body.members());
+13 +     require_copy(body);
+   |
+
+error[E0277]: the trait bound `MemberViews<'_, '_>: Clone` is not satisfied
+  --> tests/ui/xcdr2_member_views_not_clone.rs:14:19
+   |
+14 |     require_clone(body.members());
+   |     ------------- ^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `MemberViews<'_, '_>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/xcdr2_member_views_not_clone.rs:5:21
+   |
+ 5 | fn require_clone<T: Clone>(_: T) {}
+   |                     ^^^^^ required by this bound in `require_clone`
+help: consider removing this method call, as the receiver has type `DecodedBody<'_, '_>` and `DecodedBody<'_, '_>: Clone` trivially holds
+   |
+14 -     require_clone(body.members());
+14 +     require_clone(body);
+   |

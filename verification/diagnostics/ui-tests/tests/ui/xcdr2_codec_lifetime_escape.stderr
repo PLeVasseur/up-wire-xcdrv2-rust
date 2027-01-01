@@ -1,0 +1,25 @@
+error[E0597]: `fields` does not live long enough
+  --> tests/ui/xcdr2_codec_lifetime_escape.rs:8:65
+   |
+ 6 |     let escaped = {
+   |         ------- borrow later stored here
+ 7 |         let fields = [Xcdr2Field::scalar(b"a", Xcdr2Primitive::U16)];
+   |             ------ binding `fields` declared here
+ 8 |         let wire = Xcdr2Wire::new(CodecBounds { max_size: 16 }, &fields).unwrap();
+   |                                                                 ^^^^^^^ borrowed value does not live long enough
+ 9 |         Xcdr2Codec::<8>::new(wire, WireFormatId(0xF000)).unwrap()
+10 |     };
+   |     - `fields` dropped here while still borrowed
+
+error[E0597]: `fields` does not live long enough
+  --> tests/ui/xcdr2_codec_lifetime_escape.rs:17:65
+   |
+15 |     let escaped = {
+   |         ------- borrow later stored here
+16 |         let fields = [Xcdr2Field::scalar(b"a", Xcdr2Primitive::U16)];
+   |             ------ binding `fields` declared here
+17 |         let wire = Xcdr2Wire::new(CodecBounds { max_size: 16 }, &fields).unwrap();
+   |                                                                 ^^^^^^^ borrowed value does not live long enough
+18 |         wire.encoder()
+19 |     };
+   |     - `fields` dropped here while still borrowed

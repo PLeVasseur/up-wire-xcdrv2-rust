@@ -1,0 +1,128 @@
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:25:37
+   |
+25 |     let _ = codec8.pack(&[&[1, 0]], &mut buf16);
+   |                    ----             ^^^^^^^^^^ expected `8`, found `16`
+   |                    |
+   |                    arguments to this method are incorrect
+   |
+   = note: expected mutable reference `&mut Xcdr2BodyBuf<8>`
+              found mutable reference `&mut Xcdr2BodyBuf<16>`
+note: method defined here
+  --> $UP_WIRE_XCDRV2/src/codec.rs
+   |
+   |     pub fn pack(
+   |            ^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:26:25
+   |
+26 |     let _ = codec8.view(&buf16);
+   |                    ---- ^^^^^^ expected `8`, found `16`
+   |                    |
+   |                    arguments to this method are incorrect
+   |
+   = note: expected reference `&Xcdr2BodyBuf<8>`
+              found reference `&Xcdr2BodyBuf<16>`
+note: method defined here
+  --> $UP_WIRE_XCDRV2/src/codec.rs
+   |
+   |     pub fn view<'b>(
+   |            ^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:29:32
+   |
+29 |     encode_with_codec(&codec8, &buf16, &mut frame);
+   |     -----------------          ^^^^^^ expected `8`, found `16`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected reference `&Xcdr2BodyBuf<8>`
+              found reference `&Xcdr2BodyBuf<16>`
+note: function defined here
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:8:4
+   |
+ 8 | fn encode_with_codec<C: WireCodec>(codec: &C, msg: &C::Message, out: &mut [u8]) {
+   |    ^^^^^^^^^^^^^^^^^                          ----------------
+
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:30:40
+   |
+30 |     decode_with_codec(&codec8, &frame, &mut buf16);
+   |     -----------------                  ^^^^^^^^^^ expected `8`, found `16`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected mutable reference `&mut Xcdr2BodyBuf<8>`
+              found mutable reference `&mut Xcdr2BodyBuf<16>`
+note: function defined here
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:12:4
+   |
+12 | fn decode_with_codec<C: WireCodec>(codec: &C, frame: &[u8], out: &mut C::Message) {
+   |    ^^^^^^^^^^^^^^^^^                                        --------------------
+
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:31:32
+   |
+31 |     encode_with_codec(&codec8, &raw_msg, &mut frame);
+   |     -----------------          ^^^^^^^^ expected `&Xcdr2BodyBuf<8>`, found `&u32`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected reference `&Xcdr2BodyBuf<8>`
+              found reference `&u32`
+note: function defined here
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:8:4
+   |
+ 8 | fn encode_with_codec<C: WireCodec>(codec: &C, msg: &C::Message, out: &mut [u8]) {
+   |    ^^^^^^^^^^^^^^^^^                          ----------------
+
+error[E0308]: mismatched types
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:32:40
+   |
+32 |     decode_with_codec(&codec8, &frame, &mut raw_msg);
+   |     -----------------                  ^^^^^^^^^^^^ expected `&mut Xcdr2BodyBuf<8>`, found `&mut u32`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected mutable reference `&mut Xcdr2BodyBuf<8>`
+              found mutable reference `&mut u32`
+note: function defined here
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:12:4
+   |
+12 | fn decode_with_codec<C: WireCodec>(codec: &C, frame: &[u8], out: &mut C::Message) {
+   |    ^^^^^^^^^^^^^^^^^                                        --------------------
+
+error[E0277]: `Xcdr2Wire<'_>` does not implement `up_core::WireCodec`
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:36:23
+   |
+36 |     encode_with_codec(&wire, &buf8, &mut frame);
+   |     ----------------- ^^^^^ the trait `WireCodec` is not implemented for `Xcdr2Wire<'_>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+   = note: implement `WireCodec` in a downstream wire crate to bind a concrete serialization format
+help: the trait `WireCodec` is implemented for `Xcdr2Codec<'_, MAX_BODY>`
+  --> $UP_WIRE_XCDRV2/src/codec.rs
+   |
+   | impl<const MAX_BODY: usize> WireCodec for Xcdr2Codec<'_, MAX_BODY> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `encode_with_codec`
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:8:25
+   |
+ 8 | fn encode_with_codec<C: WireCodec>(codec: &C, msg: &C::Message, out: &mut [u8]) {
+   |                         ^^^^^^^^^ required by this bound in `encode_with_codec`
+
+error[E0277]: `Xcdr2Wire<'_>` does not implement `up_core::WireCodec`
+  --> tests/ui/xcdr2_wire_codec_type_safety.rs:36:30
+   |
+36 |     encode_with_codec(&wire, &buf8, &mut frame);
+   |                              ^^^^^ the trait `WireCodec` is not implemented for `Xcdr2Wire<'_>`
+   |
+   = note: implement `WireCodec` in a downstream wire crate to bind a concrete serialization format
+help: the trait `WireCodec` is implemented for `Xcdr2Codec<'_, MAX_BODY>`
+  --> $UP_WIRE_XCDRV2/src/codec.rs
+   |
+   | impl<const MAX_BODY: usize> WireCodec for Xcdr2Codec<'_, MAX_BODY> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

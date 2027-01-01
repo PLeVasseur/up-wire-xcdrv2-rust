@@ -27,6 +27,13 @@ globs = ["UpWireXcdr2Core.+"]
 [[lean_lib]]
 name = "UpWireXcdr2CoreAllProofs"
 
+# Standalone frozen `lake comparator` challenge contract (strictly outside
+# `defaultTargets` and `UpWireXcdr2CoreAllProofs` so challenge `sorry` stubs never
+# enter the release proof graph, `up-lean-check`, or `nanoda_bin`).
+[[lean_lib]]
+name = "UpWireXcdr2Contract"
+srcDir = "contract"
+
 [[lean_exe]]
 name = "up-wire-xcdrv2-drt"
 srcDir = "drt"

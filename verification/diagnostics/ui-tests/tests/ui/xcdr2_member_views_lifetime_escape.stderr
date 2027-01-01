@@ -1,0 +1,37 @@
+error[E0597]: `frame` does not live long enough
+  --> tests/ui/xcdr2_member_views_lifetime_escape.rs:12:42
+   |
+10 |     let mut escaped = {
+   |         ----------- borrow later stored here
+11 |         let frame = [0, 9, 0, 2, 2, 0, 0, 0, 1, 0, 0, 0];
+   |             ----- binding `frame` declared here
+12 |         let body = wire.decoder().decode(&frame).unwrap();
+   |                                          ^^^^^^ borrowed value does not live long enough
+13 |         body.members()
+14 |     };
+   |     - `frame` dropped here while still borrowed
+
+error[E0597]: `buf` does not live long enough
+  --> tests/ui/xcdr2_member_views_lifetime_escape.rs:25:31
+   |
+22 |     let mut escaped = {
+   |         ----------- borrow later stored here
+23 |         let mut buf = Xcdr2BodyBuf::<8>::new();
+   |             ------- binding `buf` declared here
+24 |         codec.pack(&[&[1, 0]], &mut buf).unwrap();
+25 |         let view = codec.view(&buf).unwrap();
+   |                               ^^^^ borrowed value does not live long enough
+26 |         view.members()
+27 |     };
+   |     - `buf` dropped here while still borrowed
+
+error[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable
+  --> tests/ui/xcdr2_member_views_lifetime_escape.rs:39:5
+   |
+37 |     let mut views = codec.view(&buf).unwrap().members();
+   |                                ---- immutable borrow occurs here
+38 |     let first = views.next().unwrap();
+39 |     buf.clear();
+   |     ^^^^^^^^^^^ mutable borrow occurs here
+40 |     let _ = first;
+   |             ----- immutable borrow later used here

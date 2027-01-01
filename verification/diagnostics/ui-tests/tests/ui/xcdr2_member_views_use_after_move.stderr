@@ -1,0 +1,17 @@
+error[E0382]: borrow of moved value: `views`
+  --> tests/ui/xcdr2_member_views_use_after_move.rs:14:13
+   |
+12 |     let views = body.members();
+   |         ----- move occurs because `views` has type `MemberViews<'_, '_>`, which does not implement the `Copy` trait
+13 |     consume(views);
+   |             ----- value moved here
+14 |     let _ = views.remaining();
+   |             ^^^^^ value borrowed here after move
+   |
+note: consider changing this parameter type in function `consume` to borrow instead if owning the value isn't necessary
+  --> tests/ui/xcdr2_member_views_use_after_move.rs:4:15
+   |
+ 4 | fn consume(_: MemberViews<'_, '_>) {}
+   |    -------    ^^^^^^^^^^^^^^^^^^^ this parameter takes ownership of the value
+   |    |
+   |    in this function

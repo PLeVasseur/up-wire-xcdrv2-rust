@@ -1,0 +1,45 @@
+error[E0597]: `frame` does not live long enough
+  --> tests/ui/xcdr2_decoded_body_lifetime_escape.rs:11:31
+   |
+ 9 |     let escaped = {
+   |         ------- borrow later stored here
+10 |         let frame = [0, 9, 0, 0, 0, 0, 0, 0];
+   |             ----- binding `frame` declared here
+11 |         wire.decoder().decode(&frame).unwrap()
+   |                               ^^^^^^ borrowed value does not live long enough
+12 |     };
+   |     - `frame` dropped here while still borrowed
+
+error[E0597]: `fields` does not live long enough
+  --> tests/ui/xcdr2_decoded_body_lifetime_escape.rs:20:65
+   |
+18 |     let escaped = {
+   |         ------- borrow later stored here
+19 |         let fields = [Xcdr2Field::scalar(b"a", Xcdr2Primitive::U16)];
+   |             ------ binding `fields` declared here
+20 |         let wire = Xcdr2Wire::new(CodecBounds { max_size: 16 }, &fields).unwrap();
+   |                                                                 ^^^^^^^ borrowed value does not live long enough
+21 |         wire.decoder().decode(&frame).unwrap()
+22 |     };
+   |     - `fields` dropped here while still borrowed
+
+error[E0506]: cannot assign to `frame[_]` because it is borrowed
+  --> tests/ui/xcdr2_decoded_body_lifetime_escape.rs:32:5
+   |
+30 |     let body = wire.decoder().decode(&frame).unwrap();
+   |                                      ------ `frame[_]` is borrowed here
+31 |     let member = body.member(0).unwrap();
+32 |     frame[8] = 0xFF;
+   |     ^^^^^^^^^^^^^^^ `frame[_]` is assigned to here but it was already borrowed
+33 |     let _ = (member, frame);
+   |              ------ borrow later used here
+
+error[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable
+  --> tests/ui/xcdr2_decoded_body_lifetime_escape.rs:43:5
+   |
+42 |     let view = codec.view(&buf).unwrap();
+   |                           ---- immutable borrow occurs here
+43 |     buf.clear();
+   |     ^^^^^^^^^^^ mutable borrow occurs here
+44 |     let _ = view.member(0);
+   |             ---- immutable borrow later used here

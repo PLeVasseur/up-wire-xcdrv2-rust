@@ -1,0 +1,29 @@
+error[E0616]: field `delimiter` of struct `Xcdr2Encoded` is private
+ --> tests/ui/xcdr2_private_field_mutation.rs:9:13
+  |
+9 |     encoded.delimiter = u64::MAX;
+  |             ^^^^^^^^^ private field
+
+error[E0616]: field `frame_length` of struct `SizeClass` is private
+  --> tests/ui/xcdr2_private_field_mutation.rs:13:11
+   |
+13 |     class.frame_length = 0;
+   |           ^^^^^^^^^^^^ private field
+
+error[E0616]: field `width` of struct `EncodedScalar` is private
+  --> tests/ui/xcdr2_private_field_mutation.rs:16:12
+   |
+16 |     scalar.width = 9;
+   |            ^^^^^ private field
+
+error[E0616]: field `len` of struct `Xcdr2BodyBuf` is private
+  --> tests/ui/xcdr2_private_field_mutation.rs:19:9
+   |
+19 |     buf.len = 9;
+   |         ^^^ private field
+
+error[E0616]: field `format` of struct `Xcdr2Codec` is private
+  --> tests/ui/xcdr2_private_field_mutation.rs:22:11
+   |
+22 |     codec.format = WireFormatId(0x0001);
+   |           ^^^^^^ private field
