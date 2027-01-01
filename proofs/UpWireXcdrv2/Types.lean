@@ -21,6 +21,58 @@ set_option maxRecDepth 2048
 
 namespace UpWireXcdr2Core
 
+/-- [up_core::frame::WireFormatId]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/frame.rs', lines 64:0-64:23
+    Name pattern: [up_core::frame::WireFormatId]
+    Visibility: public -/
+@[reducible, rust_type "up_core::frame::WireFormatId"]
+def up_core.frame.WireFormatId := Std.U16
+
+/-- [up_core::status::UCode]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 122:0-122:14
+    Name pattern: [up_core::status::UCode]
+    Visibility: public -/
+@[discriminant isize, rust_type "up_core::status::UCode"]
+inductive up_core.status.UCode where
+| Ok : up_core.status.UCode
+| Cancelled : up_core.status.UCode
+| Unknown : up_core.status.UCode
+| InvalidArgument : up_core.status.UCode
+| DeadlineExceeded : up_core.status.UCode
+| NotFound : up_core.status.UCode
+| AlreadyExists : up_core.status.UCode
+| PermissionDenied : up_core.status.UCode
+| ResourceExhausted : up_core.status.UCode
+| FailedPrecondition : up_core.status.UCode
+| Aborted : up_core.status.UCode
+| OutOfRange : up_core.status.UCode
+| Unimplemented : up_core.status.UCode
+| Internal : up_core.status.UCode
+| Unavailable : up_core.status.UCode
+| DataLoss : up_core.status.UCode
+| Unauthenticated : up_core.status.UCode
+
+/-- [up_core::status::UStatusCode]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 358:0-358:22
+    Name pattern: [up_core::status::UStatusCode]
+    Visibility: public -/
+@[rust_type "up_core::status::UStatusCode"]
+structure up_core.status.UStatusCode where
+  raw : Std.I32
+
+/-- Trait declaration: [up_core::wire::WireCodec]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/wire.rs', lines 65:0-65:19
+    Name pattern: [up_core::wire::WireCodec]
+    Visibility: public -/
+@[rust_trait "up_core::wire::WireCodec"]
+structure up_core.wire.WireCodec (Self : Type _) (Self_Message : Type _) where
+  wire_format : Self → Result up_core.frame.WireFormatId
+  encode : Self → Self_Message → Slice Std.U8 → Result
+    ((core.result.Result Std.Usize up_core.status.UStatusCode) × (Slice
+    Std.U8))
+  decode_into : Self → Slice Std.U8 → Self_Message → Result
+    ((core.result.Result Unit up_core.status.UStatusCode) × Self_Message)
+
 /-- [up_wire_xcdrv2::bounds::CodecBounds]
     Source: 'crates/up-wire-xcdrv2/src/bounds.rs', lines 16:0-19:1
     Visibility: public -/
@@ -47,7 +99,7 @@ inductive bounds.SetupError where
 | DuplicateName : bounds.SetupError
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Primitive]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 31:0-54:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 39:0-62:1
     Visibility: public -/
 @[discriminant isize]
 inductive primitive.Xcdr2Primitive where
@@ -64,7 +116,7 @@ inductive primitive.Xcdr2Primitive where
 | Boolean : primitive.Xcdr2Primitive
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Field]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 189:0-200:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 197:0-208:1
     Visibility: public -/
 structure primitive.Xcdr2Field where
   label : Slice Std.U8
@@ -102,7 +154,7 @@ structure bounds.MemberChecks where
   fields : Slice primitive.Xcdr2Field
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Error]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 20:0-45:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 29:0-54:1
     Visibility: public -/
 @[discriminant isize]
 inductive codec.Xcdr2Error where
@@ -118,26 +170,26 @@ inductive codec.Xcdr2Error where
 | InvalidBoolean : codec.Xcdr2Error
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Wire]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 78:0-81:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 106:0-109:1
     Visibility: public -/
 structure codec.Xcdr2Wire where
   members : Slice primitive.Xcdr2Field
   sizes : bounds.SizeClass
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Encoder]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 87:0-89:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 115:0-117:1
     Visibility: public -/
 structure codec.Xcdr2Encoder where
   wire : codec.Xcdr2Wire
 
 /-- [up_wire_xcdrv2::codec::Xcdr2Decoder]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 95:0-97:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 123:0-125:1
     Visibility: public -/
 structure codec.Xcdr2Decoder where
   wire : codec.Xcdr2Wire
 
 /-- [up_wire_xcdrv2::codec::MemberValues]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 138:0-141:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 166:0-169:1 -/
 structure codec.MemberValues where
   fields : Slice primitive.Xcdr2Field
   values : Slice (Slice Std.U8)
@@ -149,31 +201,51 @@ structure walk.MemberWrite (Self : Type _) where
     × (Slice Std.U8))
 
 /-- [up_wire_xcdrv2::primitive::Xcdr2Encoded]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 320:0-323:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 326:0-329:1
     Visibility: public -/
 structure primitive.Xcdr2Encoded where
   delimiter : Std.U64
 
 /-- [up_wire_xcdrv2::codec::BodyScan]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 257:0-260:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 285:0-288:1 -/
 structure codec.BodyScan where
   fields : Slice primitive.Xcdr2Field
   body : Slice Std.U8
 
 /-- [up_wire_xcdrv2::codec::DecodedBody]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 388:0-391:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 416:0-419:1
     Visibility: public -/
 structure codec.DecodedBody where
   wire : codec.Xcdr2Wire
   octets : Slice Std.U8
 
 /-- [up_wire_xcdrv2::codec::MemberViews]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 462:0-468:1
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 490:0-496:1
     Visibility: public -/
 structure codec.MemberViews where
   body : codec.DecodedBody
   index : Std.Usize
   cursor : Std.U64
+
+/-- [up_wire_xcdrv2::codec::Xcdr2BodyBuf]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 554:0-557:1
+    Visibility: public -/
+structure codec.Xcdr2BodyBuf (MAX_BODY : Std.Usize) where
+  bytes : Array Std.U8 MAX_BODY
+  len : Std.Usize
+
+/-- [up_wire_xcdrv2::codec::BodyPack]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 631:0-634:1 -/
+structure codec.BodyPack where
+  fields : Slice primitive.Xcdr2Field
+  values : Slice (Slice Std.U8)
+
+/-- [up_wire_xcdrv2::codec::Xcdr2Codec]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 659:0-662:1
+    Visibility: public -/
+structure codec.Xcdr2Codec (MAX_BODY : Std.Usize) where
+  wire : codec.Xcdr2Wire
+  format : up_core.frame.WireFormatId
 
 /-- [up_wire_xcdrv2::scalar::ScalarError]
     Source: 'crates/up-wire-xcdrv2/src/scalar.rs', lines 12:0-20:1

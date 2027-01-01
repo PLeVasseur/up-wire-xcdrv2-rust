@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-import UpWireXcdr2Core.Wire
+import UpWireXcdr2Core.WireCodec
 import UpWireXcdr2Core.Scalar
 
 /-! Every Rust function of `up-wire-xcdrv2`, public, crate-visible or private, and every derived
@@ -14,7 +14,7 @@ one-member step, from an arbitrary member index and cursor. `WireOK`, `BodyOK`, 
 constructor establishes them. -/
 
 open Aeneas Aeneas.Std Result
-open UPProtocol.Wires UPProtocol.Wires.XCDR2
+open UPProtocol UPProtocol.Wires UPProtocol.Wires.XCDR2
 
 namespace UpWireXcdr2Core.Headline
 
@@ -95,6 +95,23 @@ theorem xcdr2_field_scalar_refines (l : Slice U8) (k : primitive.Xcdr2Primitive)
       r.label = l ∧ r.kind = k ∧ r.dimensions.val = [] ∧
       absField r = XCDR2.Field.mk (absLabel l) (absKind k) [] false none :=
   ok_of_spec (scalar_spec l k)
+
+/-- `core::str::{str}::as_bytes` preserves the UTF-8 octets of a field label when constructing
+an `UPProtocol.Wires.XCDR2.Field`. -/
+theorem str_as_bytes_refines (s : Str) (k : primitive.Xcdr2Primitive) :
+    ∃ r, core.str.Str.impl.as_bytes s = ok r ∧ r = s ∧
+      ∃ f, primitive.Xcdr2Field.impl.scalar r k = ok f ∧
+        absField f = XCDR2.Field.mk (absLabel s) (absKind k) [] false none := by
+  obtain ⟨r, hr, hreq⟩ := ok_of_spec (str_as_bytes_spec s)
+  obtain ⟨f, hf, _, _, _, haf⟩ := ok_of_spec (scalar_spec r k)
+  exact ⟨r, hr, hreq, f, hf, hreq ▸ haf⟩
+
+/-- `primitive::Xcdr2Field::from` (`From<(&str, Xcdr2Primitive)>`) -/
+theorem xcdr2_field_from_str_refines (label : Str) (k : primitive.Xcdr2Primitive) :
+    ∃ r, primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive.from (label, k) = ok r ∧
+      r.label = label ∧ r.kind = k ∧ r.dimensions.val = [] ∧
+      absField r = XCDR2.Field.mk (absLabel label) (absKind k) [] false none :=
+  ok_of_spec (from_str_spec label k)
 
 /-- `primitive::Xcdr2Field::size` -/
 theorem xcdr2_field_size_refines (f : primitive.Xcdr2Field) :
@@ -452,6 +469,12 @@ theorem decoded_body_members_refines (b : codec.DecodedBody) (limit : Nat) (hb :
   obtain ⟨r, h, h1, h2, h3⟩ := ok_of_spec (members_spec b limit hb)
   exact ⟨r, h, h1, h2, h3, by rw [h3.2.2, h1]; rfl⟩
 
+/-- `codec::MemberViews::remaining` -/
+theorem member_views_remaining_refines (v : codec.MemberViews) :
+    ∃ r, codec.MemberViews.impl.remaining v = ok r ∧
+      r.val = v.body.wire.members.length - v.index.val :=
+  ok_of_spec (remaining_spec v)
+
 /-- `codec::MemberViews::next_member` -/
 theorem member_views_next_member_refines (v : codec.MemberViews) (limit : Nat)
     (hv : ViewsOK v limit) :
@@ -760,5 +783,267 @@ theorem scalar_error_clone_refines (x : scalar.ScalarError) :
 theorem encoded_scalar_clone_refines (x : scalar.EncodedScalar) :
     ∃ r, scalar.EncodedScalar.Insts.CoreCloneClone.clone x = ok r ∧ r = x :=
   ok_of_spec (encoded_scalar_clone_spec x)
+
+/-! ## `up_core::WireCodec` adapter (`Xcdr2BodyBuf`, `Xcdr2Codec`) -/
+
+/-- `up_core::status::UCode::to_i32` -/
+theorem up_core_ucode_to_i32_refines (c : up_core.status.UCode) :
+    ∃ r, up_core.status.UCode.impl.to_i32 c = ok r ∧ r.val = ((absUCode c).toNat : Int) :=
+  ok_of_spec (up_core_ucode_to_i32_spec c)
+
+/-- `up_core::status::UStatusCode::from_code` -/
+theorem up_core_ustatus_from_code_refines (c : up_core.status.UCode) :
+    ∃ r, up_core.status.UStatusCode.impl.from_code c = ok r ∧
+      r.raw.val = ((absUCode c).toNat : Int) :=
+  ok_of_spec (up_core_ustatus_from_code_spec c)
+
+/-- `codec::Xcdr2Error::to_status_code` -/
+theorem xcdr2_error_to_status_code_refines (e : codec.Xcdr2Error) :
+    ∃ r, codec.Xcdr2Error.impl.to_status_code e = ok r ∧
+      r.raw.val = ((absErrorFailure e).status.toNat : Int) ∧ r.raw ≠ 0#i32 :=
+  ok_of_spec (xcdr2_error_to_status_code_spec e)
+
+/-- `codec::Xcdr2BodyBuf::new` -/
+theorem xcdr2_body_buf_new_refines (MAX_BODY : Usize) :
+    ∃ r, codec.Xcdr2BodyBuf.impl.new MAX_BODY = ok r ∧
+      r.len.val = 0 ∧ octets r.bytes.val = List.replicate MAX_BODY.val 0 ∧
+      activeBytes r = [] ∧ BodyBufOK r :=
+  ok_of_spec (body_buf_new_spec MAX_BODY)
+
+/-- `codec::Xcdr2BodyBuf::default` -/
+theorem xcdr2_body_buf_default_refines (MAX_BODY : Usize) :
+    ∃ r, codec.Xcdr2BodyBuf.Insts.CoreDefaultDefault.default MAX_BODY = ok r ∧
+      r.len.val = 0 ∧ octets r.bytes.val = List.replicate MAX_BODY.val 0 ∧
+      activeBytes r = [] ∧ BodyBufOK r :=
+  ok_of_spec (body_buf_default_spec MAX_BODY)
+
+/-- `codec::Xcdr2BodyBuf::len` -/
+theorem xcdr2_body_buf_len_refines {MAX_BODY : Usize} (b : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ r, codec.Xcdr2BodyBuf.impl.len b = ok r ∧ r = b.len :=
+  ok_of_spec (body_buf_len_spec b)
+
+/-- `codec::Xcdr2BodyBuf::is_empty` -/
+theorem xcdr2_body_buf_is_empty_refines {MAX_BODY : Usize} (b : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ r, codec.Xcdr2BodyBuf.impl.is_empty b = ok r ∧ (r = true ↔ b.len.val = 0) :=
+  ok_of_spec (body_buf_is_empty_spec b)
+
+/-- `codec::Xcdr2BodyBuf::as_bytes` -/
+theorem xcdr2_body_buf_as_bytes_refines {MAX_BODY : Usize} (b : codec.Xcdr2BodyBuf MAX_BODY)
+    (hb : BodyBufOK b) :
+    ∃ r, codec.Xcdr2BodyBuf.impl.as_bytes b = ok r ∧
+      absBytes r = activeBytes b ∧ r.length = b.len.val :=
+  ok_of_spec (body_buf_as_bytes_spec b hb)
+
+/-- `codec::Xcdr2BodyBuf::clear` -/
+theorem xcdr2_body_buf_clear_refines {MAX_BODY : Usize} (b : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ r, codec.Xcdr2BodyBuf.impl.clear b = ok r ∧
+      r.len.val = 0 ∧ octets r.bytes.val = List.replicate MAX_BODY.val 0 ∧
+      activeBytes r = [] ∧ BodyBufOK r :=
+  ok_of_spec (body_buf_clear_spec b)
+
+/-- `codec::Xcdr2BodyBuf::clone` -/
+theorem xcdr2_body_buf_clone_refines {MAX_BODY : Usize} (b : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ r, codec.Xcdr2BodyBuf.Insts.CoreCloneClone.clone b = ok r ∧ r = b :=
+  ok_of_spec (body_buf_clone_spec b)
+
+/-- `codec::Xcdr2BodyBuf::eq` -/
+theorem xcdr2_body_buf_eq_refines {MAX_BODY : Usize} (a b : codec.Xcdr2BodyBuf MAX_BODY)
+    (ha : BodyBufOK a) (hb : BodyBufOK b) :
+    ∃ r, (codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf MAX_BODY).eq a b = ok r ∧
+      codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf.eq a b = ok r ∧
+      (r = true ↔ a.len = b.len ∧ activeBytes a = activeBytes b) := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (body_buf_eq_spec a b ha hb)
+  exact ⟨r, h, h, hr⟩
+
+/-- `codec::BodyPack::write` -/
+theorem body_pack_write_refines (fields : Slice primitive.Xcdr2Field) (values : Slice (Slice U8))
+    (i : Usize) (c : U64) (out : Slice U8) (A B : Bytes) (m : Nat)
+    (hin : i.val < fields.val.length) (hin' : i.val < values.val.length)
+    (hsz : Sized (absField fields.val[i.val]))
+    (hvb : validBits (absField fields.val[i.val]) (absBytes values.val[i.val]) = true)
+    (hc : c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) < 2 ^ 32)
+    (hA : A.length = c.val)
+    (hm : bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) ≤ m)
+    (hout : octets out.val = A ++ List.replicate m 0 ++ B) :
+    ∃ r, codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite.write ⟨fields, values⟩ i c out =
+        ok r ∧
+      r.1.val = c.val + bodyLength (8 + c.val) (absSchema [fields.val[i.val]]) ∧
+      octets r.2.val = A ++ pack (8 + c.val) (absSchema [fields.val[i.val]])
+          (absValue [values.val[i.val]]) ++
+        List.replicate (m - bodyLength (8 + c.val) (absSchema [fields.val[i.val]])) 0 ++ B :=
+  ok_of_spec (body_pack_write_spec fields values i c out A B m hin hin' hsz hvb hc hA hm hout)
+
+/-- `walk::write_members` over `codec::BodyPack` -/
+theorem write_members_body_pack_refines (fields : Slice primitive.Xcdr2Field)
+    (values : Slice (Slice U8)) (out : Slice U8) (B : Bytes) (m : Nat)
+    (hlen : fields.length = values.length) (hadm : AdmitsAll fields.val values.val)
+    (hc : bodyLength 8 (absSchema fields.val) < 2 ^ 32)
+    (hm : bodyLength 8 (absSchema fields.val) ≤ m)
+    (hout : octets out.val = List.replicate m 0 ++ B) :
+    ∃ r, walk.write_members codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite
+        ⟨fields, values⟩ (Slice.len fields) out = ok r ∧
+      octets r.val = pack 8 (absSchema fields.val) (absValue values.val) ++
+        List.replicate (m - bodyLength 8 (absSchema fields.val)) 0 ++ B := by
+  have h := ok_of_spec (body_pack_members_spec fields values fields.length 0#usize 0#u64 out [] B m
+    (by simp) hlen (by simpa using hadm) (by simpa using hc) rfl (by simpa using hm)
+    (by simpa using hout))
+  simpa using h
+
+/-- `codec::Xcdr2Codec::new` -/
+theorem xcdr2_codec_new_refines (MAX_BODY : Usize) (wire : codec.Xcdr2Wire)
+    (format : up_core.frame.WireFormatId) (limit : Nat) (hw : WireOK wire limit) :
+    ∃ r, codec.Xcdr2Codec.impl.new MAX_BODY wire format = ok r ∧
+      match r with
+      | .Ok c => c.wire = wire ∧ c.format = format ∧ CodecOK c limit ∧
+          Rpc.isPrivateId format.val = true ∧
+          bodyLength 8 (absSchema wire.members.val) ≤ MAX_BODY.val
+      | .Err code => code.raw ≠ 0#i32 ∧
+          if Rpc.isPrivateId format.val = false then
+            code.raw.val = (UCode.invalidArgument.toNat : Int)
+          else
+            MAX_BODY.val < bodyLength 8 (absSchema wire.members.val) ∧
+            code.raw.val = (UCode.outOfRange.toNat : Int) :=
+  ok_of_spec (xcdr2_codec_new_spec MAX_BODY wire format limit hw)
+
+/-- `codec::Xcdr2Codec::wire` -/
+theorem xcdr2_codec_wire_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY) :
+    ∃ r, codec.Xcdr2Codec.impl.wire c = ok r ∧ r = c.wire :=
+  ok_of_spec (xcdr2_codec_wire_spec c)
+
+/-- `codec::Xcdr2Codec::format` -/
+theorem xcdr2_codec_format_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY) :
+    ∃ r, codec.Xcdr2Codec.impl.format c = ok r ∧ r = c.format :=
+  ok_of_spec (xcdr2_codec_format_spec c)
+
+/-- `codec::Xcdr2Codec::clone` -/
+theorem xcdr2_codec_clone_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY) :
+    ∃ r, codec.Xcdr2Codec.Insts.CoreCloneClone.clone c = ok r ∧ r = c :=
+  ok_of_spec (xcdr2_codec_clone_spec c)
+
+/-- `codec::Xcdr2Codec::pack` -/
+theorem xcdr2_codec_pack_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) (values : Slice (Slice U8))
+    (out : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ p, codec.Xcdr2Codec.impl.pack c values out = ok p ∧
+      match p.1 with
+      | .Ok () =>
+          wellFormed (absSchema c.wire.members.val) (absValue values.val) = true ∧
+          BodyBufOK p.2 ∧
+          p.2.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+          activeBytes p.2 = pack 8 (absSchema c.wire.members.val) (absValue values.val) ∧
+          octets p.2.bytes.val = pack 8 (absSchema c.wire.members.val) (absValue values.val) ++
+            List.replicate (MAX_BODY.val - bodyLength 8 (absSchema c.wire.members.val)) 0
+      | .Err .ValueCount =>
+          (absSchema c.wire.members.val).length ≠ (absValue values.val).length ∧ p.2 = out
+      | .Err (.InvalidValue k) =>
+          (absSchema c.wire.members.val).length = (absValue values.val).length ∧
+          firstInvalid 0 (absSchema c.wire.members.val) (absValue values.val) = some k.val ∧ p.2 = out
+      | .Err _ => False :=
+  ok_of_spec (xcdr2_codec_pack_spec c limit hc values out)
+
+/-- `codec::Xcdr2Codec::view` -/
+theorem xcdr2_codec_view_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) (body : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ r, codec.Xcdr2Codec.impl.view c body = ok r ∧
+      match r with
+      | .Ok db =>
+          BodyBufOK body ∧
+          body.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+          db.wire = c.wire ∧ BodyOK db limit ∧
+          absBytes db.octets = activeBytes body ∧
+          scanRefusal 8 (absSchema c.wire.members.val) (activeBytes body) = none
+      | .Err .LengthMismatch =>
+          body.len.val ≠ bodyLength 8 (absSchema c.wire.members.val) ∨ MAX_BODY.val < body.len.val
+      | .Err e =>
+          BodyBufOK body ∧
+          body.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+          scanRefusal 8 (absSchema c.wire.members.val) (activeBytes body) = some e :=
+  ok_of_spec (xcdr2_codec_view_spec c limit hc body)
+
+/-- `up_core::WireCodec::wire_format` for `Xcdr2Codec` -/
+theorem wire_codec_wire_format_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) :
+    ∃ r, (codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf MAX_BODY).wire_format c = ok r ∧
+      codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.wire_format c = ok r ∧
+      r = c.format ∧ Rpc.isPrivateId r.val = true := by
+  obtain ⟨r, h, hr⟩ := ok_of_spec (wire_codec_wire_format_spec c limit hc)
+  exact ⟨r, h, h, hr⟩
+
+/-- `up_core::WireCodec::encode` for `Xcdr2Codec` -/
+theorem wire_codec_encode_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) (msg : codec.Xcdr2BodyBuf MAX_BODY) (out : Slice U8) :
+    ∃ p, (codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf MAX_BODY).encode c msg out = ok p ∧
+      codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.encode c msg out = ok p ∧
+      p.2.length = out.length ∧
+      match p.1 with
+      | .Ok n =>
+          BodyBufOK msg ∧
+          msg.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+          scanRefusal 8 (absSchema c.wire.members.val) (activeBytes msg) = none ∧
+          n.val = extent (absSchema c.wire.members.val) ∧
+          n.val = (frame (activeBytes msg)).length ∧
+          octets p.2.val = frame (activeBytes msg) ++ octets (out.val.drop n.val)
+      | .Err code =>
+          code.raw ≠ 0#i32 ∧ p.2 = out ∧
+          ((BodyBufOK msg ∧ msg.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+              scanRefusal 8 (absSchema c.wire.members.val) (activeBytes msg) = none) →
+            out.length < extent (absSchema c.wire.members.val) ∧
+            code.raw.val = (UCode.outOfRange.toNat : Int)) ∧
+          (¬ (BodyBufOK msg ∧ msg.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+              scanRefusal 8 (absSchema c.wire.members.val) (activeBytes msg) = none) →
+            code.raw.val = (UCode.invalidArgument.toNat : Int)) := by
+  obtain ⟨p, h, hp⟩ := ok_of_spec (wire_codec_encode_spec c limit hc msg out)
+  exact ⟨p, h, h, hp⟩
+
+/-- `up_core::WireCodec::decode_into` for `Xcdr2Codec` -/
+theorem wire_codec_decode_into_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) (bytes : Slice U8) (out : codec.Xcdr2BodyBuf MAX_BODY) :
+    ∃ p, (codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf MAX_BODY).decode_into c bytes out = ok p ∧
+      codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.decode_into c bytes out = ok p ∧
+      match p.1 with
+      | .Ok () =>
+          decodeRefusal (absSchema c.wire.members.val) (absBytes bytes) = none ∧
+          canonicalOptions (absBytes bytes) ∧ zeroTrailer (absBytes bytes) = true ∧
+          BodyBufOK p.2 ∧
+          p.2.len.val = bodyLength 8 (absSchema c.wire.members.val) ∧
+          activeBytes p.2 = bodyBytes (absBytes bytes) ∧
+          octets p.2.bytes.val = bodyBytes (absBytes bytes) ++
+            List.replicate (MAX_BODY.val - bodyLength 8 (absSchema c.wire.members.val)) 0 ∧
+          decode (single (absSchema c.wire.members.val) limit) (absBytes bytes) =
+            some (extract 8 (absSchema c.wire.members.val).length
+              (absSchema c.wire.members.val) (bodyBytes (absBytes bytes)))
+      | .Err code =>
+          code.raw ≠ 0#i32 ∧ p.2 = out ∧
+          code.raw.val = (UCode.invalidArgument.toNat : Int) ∧
+          (∃ e, decodeRefusal (absSchema c.wire.members.val) (absBytes bytes) = some e) ∧
+          (canonicalOptions (absBytes bytes) → zeroTrailer (absBytes bytes) = true →
+            zeroGaps 8 (absSchema c.wire.members.val) (bodyBytes (absBytes bytes)) = true →
+            decode (single (absSchema c.wire.members.val) limit) (absBytes bytes) = none) := by
+  obtain ⟨p, h, hp⟩ := ok_of_spec (wire_codec_decode_into_spec c limit hc bytes out)
+  exact ⟨p, h, h, hp⟩
+
+/-- End-to-end `up_core::WireCodec` round-trip over `Xcdr2Codec` and `Xcdr2BodyBuf`. -/
+theorem xcdr2_wire_codec_roundtrip_refines {MAX_BODY : Usize} (c : codec.Xcdr2Codec MAX_BODY)
+    (limit : Nat) (hc : CodecOK c limit) (values : Slice (Slice U8))
+    (buf0 buf1 : codec.Xcdr2BodyBuf MAX_BODY) (out : Slice U8)
+    (hwf : wellFormed (absSchema c.wire.members.val) (absValue values.val) = true)
+    (hout : extent (absSchema c.wire.members.val) ≤ out.length) :
+    ∃ packed written wireBuf decoded db,
+      codec.Xcdr2Codec.impl.pack c values buf0 = ok (.Ok (), packed) ∧
+      codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.encode c packed out =
+        ok (.Ok written, wireBuf) ∧
+      written.val = extent (absSchema c.wire.members.val) ∧
+      octets (wireBuf.val.take written.val) =
+        frame (pack 8 (absSchema c.wire.members.val) (absValue values.val)) ∧
+      encode limit (absSchema c.wire.members.val) (absValue values.val) =
+        some (octets (wireBuf.val.take written.val)) ∧
+      ∀ frameSlice : Slice U8, frameSlice.val = wireBuf.val.take written.val →
+        codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.decode_into c frameSlice buf1 =
+          ok (.Ok (), decoded) ∧
+        decoded = packed ∧
+        codec.Xcdr2Codec.impl.view c decoded = ok (.Ok db) ∧
+        decode (single (absSchema c.wire.members.val) limit) (absBytes frameSlice) =
+          some (memberViews db) :=
+  xcdr2_wire_codec_roundtrip c limit hc values buf0 buf1 out hwf hout
 
 end UpWireXcdr2Core.Headline

@@ -560,4 +560,119 @@ theorem xcdr2_primitive_scalar_roundtrip_boolean_true_w :
     type_of% (xcdr2_primitive_scalar_roundtrip .Boolean 1#u64 legal_boolean_true_w) :=
   xcdr2_primitive_scalar_roundtrip .Boolean 1#u64 legal_boolean_true_w
 
+/-! ## `From<(&str, Xcdr2Primitive)>`, `MemberViews::remaining`, and `up_core::WireCodec` witnesses -/
+
+def buf0 : codec.Xcdr2BodyBuf 4#usize :=
+  { bytes := Array.make 4#usize [1#u8, 2#u8, 0#u8, 0#u8], len := 2#usize }
+
+def bufEmpty : codec.Xcdr2BodyBuf 4#usize :=
+  { bytes := Array.make 4#usize [0#u8, 0#u8, 0#u8, 0#u8], len := 0#usize }
+
+def codec0 : codec.Xcdr2Codec 4#usize :=
+  { wire := w0, format := 61440#u16 }
+
+def zeros4 : Slice U8 := Slice.from (List.replicate 4 0#u8) (by scalar_tac)
+
+theorem bodyBufOK0 : BodyBufOK buf0 := by show 2 ≤ 4; decide
+
+theorem codecOK0 : CodecOK codec0 64 := by
+  refine ⟨wireOK0, ?_, ?_⟩
+  · show Rpc.isPrivateId (61440#u16 : U16).val = true
+    unfold Rpc.isPrivateId; decide
+  · show bodyLength 8 (absSchema fields0.val) ≤ 4
+    rw [bodyLen0]; decide
+
+theorem packBufOut0 : octets zeros4.val = [] ++ List.replicate 4 0 ++ [] := rfl
+
+theorem packBufOut0' : octets zeros4.val = List.replicate 4 0 ++ [] := rfl
+
+theorem wellFormed0 : wellFormed (absSchema fields0.val) (absValue values0.val) = true := by
+  rw [absSchema0, values0_val, absValue_cons, absBits0]; decide
+
+theorem outExtent0 : extent (absSchema fields0.val) ≤ zeros12.length := by
+  rw [extent0]; show 12 ≤ 12; decide
+
+theorem str_as_bytes_w : type_of% (str_as_bytes_refines lblA) :=
+  str_as_bytes_refines lblA
+
+theorem xcdr2_field_from_str_w : type_of% (xcdr2_field_from_str_refines lblA .U16) :=
+  xcdr2_field_from_str_refines lblA .U16
+
+theorem member_views_remaining_w : type_of% (member_views_remaining_refines views0) :=
+  member_views_remaining_refines views0
+
+theorem up_core_ucode_to_i32_w : type_of% (up_core_ucode_to_i32_refines .InvalidArgument) :=
+  up_core_ucode_to_i32_refines .InvalidArgument
+
+theorem up_core_ustatus_from_code_w : type_of% (up_core_ustatus_from_code_refines .OutOfRange) :=
+  up_core_ustatus_from_code_refines .OutOfRange
+
+theorem xcdr2_error_to_status_code_w :
+    type_of% (xcdr2_error_to_status_code_refines .OutputTooSmall) :=
+  xcdr2_error_to_status_code_refines .OutputTooSmall
+
+theorem xcdr2_body_buf_new_w : type_of% (xcdr2_body_buf_new_refines 4#usize) :=
+  xcdr2_body_buf_new_refines 4#usize
+
+theorem xcdr2_body_buf_default_w : type_of% (xcdr2_body_buf_default_refines 4#usize) :=
+  xcdr2_body_buf_default_refines 4#usize
+
+theorem xcdr2_body_buf_len_w : type_of% (xcdr2_body_buf_len_refines buf0) :=
+  xcdr2_body_buf_len_refines buf0
+
+theorem xcdr2_body_buf_is_empty_w : type_of% (xcdr2_body_buf_is_empty_refines buf0) :=
+  xcdr2_body_buf_is_empty_refines buf0
+
+theorem xcdr2_body_buf_as_bytes_w : type_of% (xcdr2_body_buf_as_bytes_refines buf0 bodyBufOK0) :=
+  xcdr2_body_buf_as_bytes_refines buf0 bodyBufOK0
+
+theorem xcdr2_body_buf_clear_w : type_of% (xcdr2_body_buf_clear_refines buf0) :=
+  xcdr2_body_buf_clear_refines buf0
+
+theorem xcdr2_body_buf_clone_w : type_of% (xcdr2_body_buf_clone_refines buf0) :=
+  xcdr2_body_buf_clone_refines buf0
+
+theorem xcdr2_body_buf_eq_w : type_of% (xcdr2_body_buf_eq_refines buf0 buf0 bodyBufOK0 bodyBufOK0) :=
+  xcdr2_body_buf_eq_refines buf0 buf0 bodyBufOK0 bodyBufOK0
+
+theorem body_pack_write_w :
+    type_of% (body_pack_write_refines fields0 values0 0#usize 0#u64 zeros4 [] [] 4 hin0 hinv0 size0 legal0 step0 rfl writeM0 packBufOut0) :=
+  body_pack_write_refines fields0 values0 0#usize 0#u64 zeros4 [] [] 4 hin0 hinv0 size0 legal0 step0 rfl writeM0 packBufOut0
+
+theorem write_members_body_pack_w :
+    type_of% (write_members_body_pack_refines fields0 values0 zeros4 [] 4 hlen0 admitsAll0 small0 fits0 packBufOut0') :=
+  write_members_body_pack_refines fields0 values0 zeros4 [] 4 hlen0 admitsAll0 small0 fits0 packBufOut0'
+
+theorem xcdr2_codec_new_w : type_of% (xcdr2_codec_new_refines 4#usize w0 61440#u16 64 wireOK0) :=
+  xcdr2_codec_new_refines 4#usize w0 61440#u16 64 wireOK0
+
+theorem xcdr2_codec_wire_w : type_of% (xcdr2_codec_wire_refines codec0) :=
+  xcdr2_codec_wire_refines codec0
+
+theorem xcdr2_codec_format_w : type_of% (xcdr2_codec_format_refines codec0) :=
+  xcdr2_codec_format_refines codec0
+
+theorem xcdr2_codec_clone_w : type_of% (xcdr2_codec_clone_refines codec0) :=
+  xcdr2_codec_clone_refines codec0
+
+theorem xcdr2_codec_pack_w : type_of% (xcdr2_codec_pack_refines codec0 64 codecOK0 values0 bufEmpty) :=
+  xcdr2_codec_pack_refines codec0 64 codecOK0 values0 bufEmpty
+
+theorem xcdr2_codec_view_w : type_of% (xcdr2_codec_view_refines codec0 64 codecOK0 buf0) :=
+  xcdr2_codec_view_refines codec0 64 codecOK0 buf0
+
+theorem wire_codec_wire_format_w : type_of% (wire_codec_wire_format_refines codec0 64 codecOK0) :=
+  wire_codec_wire_format_refines codec0 64 codecOK0
+
+theorem wire_codec_encode_w : type_of% (wire_codec_encode_refines codec0 64 codecOK0 buf0 zeros12) :=
+  wire_codec_encode_refines codec0 64 codecOK0 buf0 zeros12
+
+theorem wire_codec_decode_into_w :
+    type_of% (wire_codec_decode_into_refines codec0 64 codecOK0 frame0 bufEmpty) :=
+  wire_codec_decode_into_refines codec0 64 codecOK0 frame0 bufEmpty
+
+theorem xcdr2_wire_codec_roundtrip_w :
+    type_of% (xcdr2_wire_codec_roundtrip_refines codec0 64 codecOK0 values0 bufEmpty bufEmpty zeros12 wellFormed0 outExtent0) :=
+  xcdr2_wire_codec_roundtrip_refines codec0 64 codecOK0 values0 bufEmpty bufEmpty zeros12 wellFormed0 outExtent0
+
 end UpWireXcdr2Core.Witness

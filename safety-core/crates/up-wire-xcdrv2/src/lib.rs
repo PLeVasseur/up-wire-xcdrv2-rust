@@ -45,7 +45,10 @@ mod scalar;
 mod walk;
 
 pub use bounds::{CodecBounds, SetupError, SizeClass};
-pub use codec::{DecodedBody, MemberViews, Xcdr2Decoder, Xcdr2Encoder, Xcdr2Error, Xcdr2Wire};
+pub use codec::{
+    DecodedBody, MemberViews, Xcdr2BodyBuf, Xcdr2Codec, Xcdr2Decoder, Xcdr2Encoder, Xcdr2Error,
+    Xcdr2Wire, XCDR2_FORMAT_ID_MAX, XCDR2_FORMAT_ID_MIN,
+};
 pub use primitive::{padding, Xcdr2Encoded, Xcdr2Field, Xcdr2Primitive};
 pub use scalar::{EncodedScalar, ScalarError};
 

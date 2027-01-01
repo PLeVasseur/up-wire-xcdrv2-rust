@@ -20,6 +20,61 @@ theorem usize_to_u64_spec (x : Usize) :
   unfold primitive.usize_to_u64
   simp only [WP.spec_ok, cast_u64_usize]
 
+private theorem u16_from_le_bytes_val (a b : U8) :
+    (core.num.U16.from_le_bytes (Array.make 2#usize [a, b])).val = a.val + 256 * b.val := by
+  have ha : a.val < 2 ^ 8 := by scalar_tac
+  have hb : b.val < 2 ^ 8 := by scalar_tac
+  have h0 : (core.num.U16.from_le_bytes (Array.make 2#usize [a, b])).val =
+      (core.num.U16.from_le_bytes (Array.make 2#usize [a, b])).bv.toNat := rfl
+  rw [h0, core.num.U16.from_le_bytes, BitVec.toNat_cast]
+  change (BitVec.fromLEBytes [a.bv, b.bv]).toNat = a.val + 256 * b.val
+  simp only [BitVec.fromLEBytes, BitVec.toNat_or, BitVec.toNat_setWidth,
+    BitVec.toNat_shiftLeft, BitVec.toNat_ofNat]
+  change (a.val % 2 ^ 16) ||| (((b.val % 2 ^ 8 ||| 0 <<< 8 % 2 ^ 8) % 2 ^ 16) <<< 8 % 2 ^ 16) =
+    a.val + 256 * b.val
+  have hz : 0 <<< 8 % 2 ^ 8 = 0 := by decide
+  rw [hz, Nat.or_zero, Nat.mod_eq_of_lt (by omega : b.val < 2 ^ 8),
+    Nat.mod_eq_of_lt (by omega : b.val < 2 ^ 16), Nat.mod_eq_of_lt (by omega : a.val < 2 ^ 16),
+    Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega : b.val * 2 ^ 8 < 2 ^ 16),
+    Nat.mul_comm b.val (2 ^ 8), Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt ha]
+  omega
+
+private theorem to_le_bytes_getElem_val (x : U64) (i : Nat) (hi : i < 8) :
+    ((core.num.U64.to_le_bytes x).val[i]'(by simp; exact hi)).val =
+      (x.val / 256 ^ i) % 256 := by
+  have h := congrArg BitVec.toNat (to_le_bytes_getElem_bv x i hi)
+  have hval : ((core.num.U64.to_le_bytes x).val[i]'(by simp; exact hi)).bv.toNat =
+      ((core.num.U64.to_le_bytes x).val[i]'(by simp; exact hi)).val := rfl
+  rw [hval] at h
+  rw [h]
+  match i, hi with
+  | 0, _ => simp [writeLE]
+  | 1, _ => simp [writeLE]
+  | 2, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+  | 3, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+  | 4, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+  | 5, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+  | 6, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+  | 7, _ => simp [writeLE, Nat.div_div_eq_div_mul]
+
+private theorem u16_pair_val (x : U64) (k : Nat) (hk : 2 * k + 1 < 8) :
+    (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes
+        (Array.make 2#usize
+          [(core.num.U64.to_le_bytes x).val[2 * k]'(by simp; omega),
+           (core.num.U64.to_le_bytes x).val[2 * k + 1]'(by simp; omega)]))).val =
+      (x.val / 65536 ^ k) % 65536 := by
+  rw [core.convert.num.FromUsizeU16.from_val_eq, u16_from_le_bytes_val,
+    to_le_bytes_getElem_val x (2 * k) (by omega),
+    to_le_bytes_getElem_val x (2 * k + 1) (by omega)]
+  have hp1 : 256 ^ (2 * k) = 65536 ^ k := by
+    rw [pow_mul]
+    norm_num
+  have hp2 : 256 ^ (2 * k + 1) = 65536 ^ k * 256 := by
+    rw [pow_succ, hp1]
+  rw [hp1, hp2, ← Nat.div_div_eq_div_mul]
+  omega
+
 /-- `u64_to_usize` succeeds with the exact value iff it fits `usize`. -/
 @[step]
 theorem u64_to_usize_spec (x : U64) :
@@ -29,27 +84,91 @@ theorem u64_to_usize_spec (x : U64) :
       | some u => u.val = x.val ⦄ := by
   unfold primitive.u64_to_usize
   simp only [lift, bind_ok]
-  step with usize_to_u64_spec as ⟨w, hw⟩
-  have hmod : (UScalar.cast .Usize x).val = x.val % UScalar.size .Usize := by
-    rw [UScalar.cast_val_eq, UScalar.size_def]
-  have hmax := usize_max_eq
-  by_cases hle : x.val ≤ Usize.max
-  · have hcast : (UScalar.cast .Usize x).val = x.val := by
-      rw [hmod]
-      exact Nat.mod_eq_of_lt (by omega)
-    have heq : w = x := UScalar.eq_of_val_eq (by rw [hw, hcast])
-    simp only [heq, ↓reduceIte, WP.spec_ok]
-    exact hcast
-  · have hlt : (UScalar.cast .Usize x).val < x.val := by
-      have hb : (UScalar.cast .Usize x).val < UScalar.size .Usize := by
-        rw [UScalar.size_def]
-        exact (UScalar.cast .Usize x).hBounds
-      omega
-    have hne : w ≠ x := fun h => by
-      have := congrArg UScalar.val h
-      omega
-    simp only [hne, ↓reduceIte, WP.spec_ok]
+  step as ⟨b0, hb0⟩; step as ⟨b1, hb1⟩; step as ⟨b2, hb2⟩; step as ⟨b3, hb3⟩
+  step as ⟨b4, hb4⟩; step as ⟨b5, hb5⟩; step as ⟨b6, hb6⟩; step as ⟨b7, hb7⟩
+  have hnb : 16 < UScalarTy.Usize.numBits := by
+    rcases System.Platform.numBits_eq with h | h <;> simp [UScalarTy.numBits, h]
+  have hlo0 : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b0, b1]))).val = x.val % 65536 := by
+    simpa [hb0, hb1] using u16_pair_val x 0 (by omega)
+  have hlo1 : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b2, b3]))).val = (x.val / 65536) % 65536 := by
+    simpa [hb2, hb3] using u16_pair_val x 1 (by omega)
+  have hhi0 : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b4, b5]))).val =
+      (x.val / 65536 ^ 2) % 65536 := by
+    simpa [hb4, hb5] using u16_pair_val x 2 (by omega)
+  have hhi1 : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b6, b7]))).val =
+      (x.val / 65536 ^ 3) % 65536 := by
+    simpa [hb6, hb7] using u16_pair_val x 3 (by omega)
+  have hsz := usize_size_ge
+  have hxlt : x.val < 2 ^ 64 := by scalar_tac
+  step as ⟨i4, hi4, _⟩
+  step as ⟨i5, hi5, _⟩
+  step as ⟨i6, hi6, _⟩
+  step as ⟨i7, hi7, _⟩
+  step with usize_to_u64_spec as ⟨i8, hi8⟩
+  have h16 : (2 : Nat) ^ 16 = 65536 := by norm_num
+  have h32p : (2 : Nat) ^ 32 = 65536 ^ 2 := by norm_num
+  have h48p : (2 : Nat) ^ 48 = 65536 ^ 3 := by norm_num
+  have hi4v : i4.val = 2 ^ 16 * ((x.val / 65536) % 65536) := by
+    rw [hi4, hlo1, Nat.shiftLeft_eq, Usize.size_def, Usize.numBits_def]
+    rw [UScalar.size_def] at hsz
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
+  have hlow : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b0, b1])) ||| i4).val = x.val % 2 ^ 32 := by
+    rw [UScalar.val_or, hlo0, hi4v, Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt (by omega)]
     omega
+  have hi5v : i5.val = 2 ^ 16 * ((x.val / 65536 ^ 3) % 65536) := by
+    rw [hi5, hhi1, Nat.shiftLeft_eq, Usize.size_def, Usize.numBits_def]
+    rw [UScalar.size_def] at hsz
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
+  have hhigh : (core.convert.num.FromUsizeU16.from
+      (core.num.U16.from_le_bytes (Array.make 2#usize [b4, b5])) ||| i5).val = x.val / 2 ^ 32 := by
+    rw [UScalar.val_or, hhi0, hi5v, Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt (by omega)]
+    omega
+  rcases System.Platform.numBits_eq with hbits | hbits
+  · have hus : Usize.size = 2 ^ 32 := by simp [Usize.size_def, Usize.numBits_def, hbits]
+    have hum : Usize.max = 2 ^ 32 - 1 := by simp [Usize.max_def, Usize.numBits_def, hbits]
+    have hi7v : i7.val = 0 := by
+      rw [hi7, hi6, hus, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
+      have : ∀ k : Nat, ((k * 2 ^ 16) % 2 ^ 32 * 2 ^ 16) % 2 ^ 32 = 0 := by
+        intro k
+        have hmul : (k * 2 ^ 16) % 2 ^ 32 * 2 ^ 16 =
+            ((k * 2 ^ 16) % 2 ^ 32 * 2 ^ 16) := rfl
+        rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc]
+        have : (2 : Nat) ^ 16 * 2 ^ 16 = 2 ^ 32 := by norm_num
+        rw [this, Nat.mul_mod_left]
+      exact this _
+    have hcomb : ((core.convert.num.FromUsizeU16.from
+        (core.num.U16.from_le_bytes (Array.make 2#usize [b0, b1])) ||| i4) ||| i7).val =
+        x.val % 2 ^ 32 := by
+      rw [UScalar.val_or, hlow, hi7v, Nat.or_zero]
+    by_cases hlt : x.val < 2 ^ 32
+    · have heq : i8 = x := UScalar.eq_of_val_eq (by rw [hi8, hcomb, Nat.mod_eq_of_lt hlt])
+      simp only [heq, ↓reduceIte, WP.spec_ok, hcomb, Nat.mod_eq_of_lt hlt]
+    · have hne : i8 ≠ x := fun h => by
+        have := congrArg UScalar.val h
+        rw [hi8, hcomb] at this
+        omega
+      simp only [hne, ↓reduceIte, WP.spec_ok, hum]
+      omega
+  · have hus : Usize.size = 2 ^ 64 := by simp [Usize.size_def, Usize.numBits_def, hbits]
+    have hi6v : i6.val = (x.val / 2 ^ 32) * 2 ^ 16 := by
+      rw [hi6, hhigh, hus, Nat.shiftLeft_eq]
+      exact Nat.mod_eq_of_lt (by omega)
+    have hi7v : i7.val = 2 ^ 32 * (x.val / 2 ^ 32) := by
+      rw [hi7, hi6v, hus, Nat.shiftLeft_eq]
+      rw [Nat.mod_eq_of_lt (by omega)]
+      ring
+    have hcomb : ((core.convert.num.FromUsizeU16.from
+        (core.num.U16.from_le_bytes (Array.make 2#usize [b0, b1])) ||| i4) ||| i7).val = x.val := by
+      rw [UScalar.val_or, hlow, hi7v, Nat.or_comm,
+        ← Nat.two_pow_add_eq_or_of_lt (Nat.mod_lt _ (by norm_num))]
+      omega
+    have heq : i8 = x := UScalar.eq_of_val_eq (by rw [hi8, hcomb])
+    simp only [heq, ↓reduceIte, WP.spec_ok, hcomb]
 
 /-- Bits representable by a `Scalar k`. -/
 def Legal (k : Primitive) (n : Nat) : Prop := n < 2 ^ (8 * width k) ∧ (k = .boolean → n ≤ 1)
@@ -576,6 +695,22 @@ theorem scalar_spec (l : Slice U8) (k : primitive.Xcdr2Primitive) :
       absField r = ⟨absLabel l, absKind k, [], false, none⟩ ⦄ := by
   simp [primitive.Xcdr2Field.impl.scalar, primitive.Xcdr2Field.impl.array, absField, lift,
     Array.to_slice, Std.Array.empty]
+
+@[step]
+theorem str_as_bytes_spec (s : Str) :
+    core.str.Str.impl.as_bytes s ⦃ r => r = s ⦄ := by
+  unfold core.str.Str.impl.as_bytes
+  exact (WP.spec_ok (x := (s : Slice U8))).mpr rfl
+
+@[step]
+theorem from_str_spec (label : Str) (k : primitive.Xcdr2Primitive) :
+    primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive.from (label, k) ⦃ r =>
+      r.label = label ∧ r.kind = k ∧ r.dimensions.val = [] ∧
+      absField r = ⟨absLabel label, absKind k, [], false, none⟩ ⦄ := by
+  unfold primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive.from
+  step with str_as_bytes_spec as ⟨s, hs⟩
+  subst hs
+  exact scalar_spec s k
 
 /-! ## Frame header -/
 

@@ -31,7 +31,7 @@ const ALL: [(Xcdr2Primitive, usize, u64, Option<u64>); 11] = [
 #[test]
 fn every_primitive_round_trips_its_widest_pattern() -> Outcome {
     for (kind, width, top, refused) in ALL {
-        assert_eq!(kind.width(), width as u64);
+        assert_eq!(kind.width(), u64::try_from(width).map_err(|_| "width")?);
         let element = kind.encode_scalar(top).map_err(|_| "legal bits refused")?;
         let octets = element.as_bytes();
         assert_eq!(octets.len(), width);
@@ -66,14 +66,7 @@ fn every_primitive_round_trips_its_widest_pattern() -> Outcome {
 #[test]
 fn gaps_and_padding_cap_alignment_at_four() {
     let quad = [0u64, 3, 2, 1];
-    for (position, (two, four)) in [0u64, 1, 0, 1]
-        .iter()
-        .zip(quad)
-        .cycle()
-        .take(16)
-        .enumerate()
-    {
-        let position = position as u64;
+    for (position, (two, four)) in (0u64..16).zip([0u64, 1, 0, 1].iter().zip(quad).cycle()) {
         assert_eq!(Xcdr2Primitive::U8.gap(position), 0);
         assert_eq!(Xcdr2Primitive::Boolean.gap(position), 0);
         assert_eq!(Xcdr2Primitive::U16.gap(position), *two);
@@ -473,30 +466,38 @@ fn scalar_roundtrip_preserves_signed_zero_and_nan_payload_bits() -> Outcome {
 #[test]
 fn scalar_roundtrip_covers_all_eleven_kinds_limits_and_endianness() -> Outcome {
     let raw_cases: [(Xcdr2Primitive, u64, &[u8]); 14] = [
-        (Xcdr2Primitive::I8, u64::from(i8::MIN as u8), &[0x80]),
-        (Xcdr2Primitive::I8, u64::from(i8::MAX as u8), &[0x7f]),
+        (
+            Xcdr2Primitive::I8,
+            u64::from(i8::MIN.cast_unsigned()),
+            &[0x80],
+        ),
+        (
+            Xcdr2Primitive::I8,
+            u64::from(i8::MAX.cast_unsigned()),
+            &[0x7f],
+        ),
         (Xcdr2Primitive::U8, u64::from(u8::MIN), &[0x00]),
         (Xcdr2Primitive::U8, u64::from(u8::MAX), &[0xff]),
         (
             Xcdr2Primitive::I16,
-            u64::from(i16::MIN as u16),
+            u64::from(i16::MIN.cast_unsigned()),
             &[0x00, 0x80],
         ),
         (
             Xcdr2Primitive::I16,
-            u64::from(i16::MAX as u16),
+            u64::from(i16::MAX.cast_unsigned()),
             &[0xff, 0x7f],
         ),
         (Xcdr2Primitive::U16, 0x0201, &[0x01, 0x02]),
         (
             Xcdr2Primitive::I32,
-            u64::from(i32::MIN as u32),
+            u64::from(i32::MIN.cast_unsigned()),
             &[0x00, 0x00, 0x00, 0x80],
         ),
         (Xcdr2Primitive::U32, 0x0403_0201, &[0x01, 0x02, 0x03, 0x04]),
         (
             Xcdr2Primitive::I64,
-            i64::MIN as u64,
+            i64::MIN.cast_unsigned(),
             &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80],
         ),
         (

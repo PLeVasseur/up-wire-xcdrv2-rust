@@ -2,9 +2,11 @@
 //! Caller workflows: seven downstream callers, kept as a permanent regression suite. Public imports
 //! only. The API contract is in `api_contract.rs`.
 use std::collections::HashMap;
+use up_core::wire::{decode_framed, encode_framed, NoEnvelope, WireCodec};
+use up_core::{UStatusCode, WireFormatId};
 use up_wire_xcdrv2::{
-    CodecBounds, DecodedBody, ScalarError, SetupError, Xcdr2Decoder, Xcdr2Error, Xcdr2Field,
-    Xcdr2Primitive, Xcdr2Wire,
+    CodecBounds, DecodedBody, ScalarError, SetupError, Xcdr2BodyBuf, Xcdr2Codec, Xcdr2Decoder,
+    Xcdr2Error, Xcdr2Field, Xcdr2Primitive, Xcdr2Wire, XCDR2_FORMAT_ID_MAX, XCDR2_FORMAT_ID_MIN,
 };
 
 const LIMITS: CodecBounds = CodecBounds { max_size: 64 };
@@ -163,13 +165,13 @@ fn scalar_roundtrip_all_eleven_kinds_signed_zero_nan_and_limits(
     let passes: [([u64; 11], &str); 3] = [
         (
             [
-                u64::from(i8::MIN as u8),
+                u64::from(i8::MIN.cast_unsigned()),
                 u64::from(u8::MIN),
-                u64::from(i16::MIN as u16),
+                u64::from(i16::MIN.cast_unsigned()),
                 u64::from(u16::MIN),
-                u64::from(i32::MIN as u32),
+                u64::from(i32::MIN.cast_unsigned()),
                 u64::from(u32::MIN),
-                i64::MIN as u64,
+                i64::MIN.cast_unsigned(),
                 u64::MIN,
                 u64::from((-0.0_f32).to_bits()),
                 (-0.0_f64).to_bits(),
@@ -179,13 +181,13 @@ fn scalar_roundtrip_all_eleven_kinds_signed_zero_nan_and_limits(
         ),
         (
             [
-                u64::from(i8::MAX as u8),
+                u64::from(i8::MAX.cast_unsigned()),
                 u64::from(u8::MAX),
-                u64::from(i16::MAX as u16),
+                u64::from(i16::MAX.cast_unsigned()),
                 u64::from(u16::MAX),
-                u64::from(i32::MAX as u32),
+                u64::from(i32::MAX.cast_unsigned()),
                 u64::from(u32::MAX),
-                i64::MAX as u64,
+                i64::MAX.cast_unsigned(),
                 u64::MAX,
                 u64::from(0.0_f32.to_bits()),
                 0.0_f64.to_bits(),
@@ -195,13 +197,13 @@ fn scalar_roundtrip_all_eleven_kinds_signed_zero_nan_and_limits(
         ),
         (
             [
-                u64::from((-0x55_i8) as u8),
+                u64::from((-0x55_i8).cast_unsigned()),
                 0xa5,
-                u64::from((-0x1234_i16) as u16),
+                u64::from((-0x1234_i16).cast_unsigned()),
                 0x0201,
-                u64::from((-0x0102_0304_i32) as u32),
+                u64::from((-0x0102_0304_i32).cast_unsigned()),
                 0x0403_0201,
-                (-0x0102_0304_0506_0708_i64) as u64,
+                (-0x0102_0304_0506_0708_i64).cast_unsigned(),
                 0x0807_0605_0403_0201,
                 u64::from(0x7fc0_1234_u32),
                 0x7ff8_0012_3456_789a,
@@ -392,5 +394,161 @@ fn scalar_and_wire_refuse_bad_boolean_wrong_widths_and_truncation(
         let wide = nine.get(..wide_len).ok_or("wide")?;
         assert_eq!(kind.decode_scalar(wide), Err(ScalarError::LengthMismatch));
     }
+    Ok(())
+}
+
+/// 8. `up_core::WireCodec` framing composition via `encode_framed` / `decode_framed` +
+///    `NoEnvelope`, including private-use format ID enforcement and fail-closed decode/encode.
+#[test]
+fn up_core_wire_codec_roundtrip_and_fail_closed_decode() -> Result<(), Box<dyn core::error::Error>>
+{
+    let wire = Xcdr2Wire::new(LIMITS, &STATUS)?;
+    // Private-use format ID boundaries (`0xF000..=0xFFFE`).
+    for bad_id in [0x0000_u16, 0x0001, 0xEFFF, 0xFFFF] {
+        assert_eq!(
+            Xcdr2Codec::<16>::new(wire, WireFormatId(bad_id)),
+            Err(UStatusCode::INVALID_ARGUMENT)
+        );
+    }
+    // Capacity below wire body length (STATUS body is 8 octets: 1 bool + 1 gap + 2 i16 + 4 [u16;2]).
+    assert_eq!(
+        Xcdr2Codec::<7>::new(wire, WireFormatId(XCDR2_FORMAT_ID_MIN)),
+        Err(UStatusCode::OUT_OF_RANGE)
+    );
+
+    let codec = Xcdr2Codec::<16>::new(wire, WireFormatId(XCDR2_FORMAT_ID_MAX))
+        .map_err(|_| "codec setup")?;
+    assert_eq!(codec.wire_format(), WireFormatId(XCDR2_FORMAT_ID_MAX));
+    assert_eq!(codec.format(), WireFormatId(XCDR2_FORMAT_ID_MAX));
+    assert_eq!(codec.wire(), wire);
+
+    let ready = Xcdr2Primitive::Boolean.encode_scalar(1)?;
+    let torque = Xcdr2Primitive::I16.encode_signed(-300)?;
+    let values: [&[u8]; 3] = [ready.as_bytes(), torque.as_bytes(), &[10, 0, 11, 0]];
+
+    let mut msg = Xcdr2BodyBuf::<16>::default();
+    assert!(msg.is_empty());
+    codec.pack(&values, &mut msg)?;
+    assert_eq!(msg.len(), 8);
+    assert!(!msg.is_empty());
+
+    // Framed bytes through `up_core::wire::encode_framed` match `Xcdr2Encoder::encode_into`
+    // bit-for-bit, with unused buffer tail zeroed by `encode_framed`.
+    let mut direct_frame = [0u8; 32];
+    let direct_len = wire.encoder().encode_into(&values, &mut direct_frame)?;
+    let mut framed_buf = [0xAAu8; 32];
+    let written = encode_framed(&codec, &NoEnvelope, &msg, &mut framed_buf)
+        .map_err(|_| "encode_framed refused")?;
+    assert_eq!(written, direct_len);
+    assert_eq!(framed_buf[..written], direct_frame[..direct_len]);
+    assert!(framed_buf[written..].iter().all(|b| *b == 0));
+
+    // Roundtrip decode through `up_core::wire::decode_framed` + `NoEnvelope`.
+    let mut decoded = Xcdr2BodyBuf::<16>::new();
+    decode_framed(&codec, &NoEnvelope, &framed_buf[..written], &mut decoded)
+        .map_err(|_| "decode_framed refused")?;
+    assert_eq!(decoded, msg);
+    let body = codec.view(&decoded)?;
+    assert_eq!(body.member(0), Some(ready.as_bytes()));
+    assert_eq!(
+        Xcdr2Primitive::I16.decode_signed(body.member(1).ok_or("torque")?),
+        Ok(-300)
+    );
+    assert_eq!(body.member(2), Some(&[10u8, 0, 11, 0][..]));
+    assert_eq!(body.members().remaining(), 3);
+
+    // Fail-closed encode through `encode_framed`: undersized output wipes buffer and returns
+    // `OUT_OF_RANGE`; empty/wrong-length body wipes buffer and returns `INVALID_ARGUMENT`.
+    let mut short_out = [0x5Au8; 15];
+    assert_eq!(
+        encode_framed(&codec, &NoEnvelope, &msg, &mut short_out),
+        Err(UStatusCode::OUT_OF_RANGE)
+    );
+    assert!(short_out.iter().all(|b| *b == 0));
+
+    let empty_msg = Xcdr2BodyBuf::<16>::new();
+    let mut out_bad = [0x5Au8; 32];
+    assert_eq!(
+        encode_framed(&codec, &NoEnvelope, &empty_msg, &mut out_bad),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert!(out_bad.iter().all(|b| *b == 0));
+
+    // Fail-closed decode through `decode_framed`: corruptions return `INVALID_ARGUMENT` and leave
+    // the pre-populated destination `decoded` untouched.
+    let saved = decoded.clone();
+    // Truncated frame.
+    assert_eq!(
+        decode_framed(&codec, &NoEnvelope, &framed_buf[..7], &mut decoded),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert_eq!(decoded, saved);
+
+    // Non-canonical encapsulation options.
+    let mut bad_encap = [0u8; 16];
+    bad_encap.copy_from_slice(&framed_buf[..16]);
+    bad_encap[2] = 1;
+    assert_eq!(
+        decode_framed(&codec, &NoEnvelope, &bad_encap, &mut decoded),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert_eq!(decoded, saved);
+
+    // Nonzero internal alignment gap (byte 9 is the 1-byte gap between `ready` and `torque`).
+    let mut bad_gap = [0u8; 16];
+    bad_gap.copy_from_slice(&framed_buf[..16]);
+    bad_gap[9] = 0xFF;
+    assert_eq!(
+        decode_framed(&codec, &NoEnvelope, &bad_gap, &mut decoded),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert_eq!(decoded, saved);
+
+    // Illegal Boolean octet `2` at byte 8 (`ready`).
+    let mut bad_bool = [0u8; 16];
+    bad_bool.copy_from_slice(&framed_buf[..16]);
+    bad_bool[8] = 2;
+    assert_eq!(
+        decode_framed(&codec, &NoEnvelope, &bad_bool, &mut decoded),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert_eq!(decoded, saved);
+
+    // Unknown writer DHEADER.
+    let mut bad_writer = [0u8; 16];
+    bad_writer.copy_from_slice(&framed_buf[..16]);
+    bad_writer[4] = 4;
+    assert_eq!(
+        decode_framed(&codec, &NoEnvelope, &bad_writer, &mut decoded),
+        Err(UStatusCode::INVALID_ARGUMENT)
+    );
+    assert_eq!(decoded, saved);
+
+    // Clearing zeroes the buffer and resets length.
+    decoded.clear();
+    assert!(decoded.is_empty());
+    assert_eq!(decoded.as_bytes(), &[]);
+
+    // Empty schema also round-trips cleanly through `encode_framed` / `decode_framed`.
+    let empty_wire = Xcdr2Wire::new(LIMITS, &[])?;
+    let empty_codec = Xcdr2Codec::<0>::new(empty_wire, WireFormatId(XCDR2_FORMAT_ID_MIN))
+        .map_err(|_| "empty codec")?;
+    let mut zero_msg = Xcdr2BodyBuf::<0>::new();
+    empty_codec.pack(&[], &mut zero_msg)?;
+    let mut hdr_buf = [0xEEu8; 12];
+    let hdr_len = encode_framed(&empty_codec, &NoEnvelope, &zero_msg, &mut hdr_buf)
+        .map_err(|_| "empty encode_framed")?;
+    assert_eq!(hdr_len, 8);
+    assert_eq!(&hdr_buf[..8], &[0, 9, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(&hdr_buf[8..], &[0, 0, 0, 0]);
+    let mut zero_dec = Xcdr2BodyBuf::<0>::new();
+    decode_framed(
+        &empty_codec,
+        &NoEnvelope,
+        &hdr_buf[..hdr_len],
+        &mut zero_dec,
+    )
+    .map_err(|_| "empty decode_framed")?;
+    assert_eq!(zero_dec, zero_msg);
     Ok(())
 }

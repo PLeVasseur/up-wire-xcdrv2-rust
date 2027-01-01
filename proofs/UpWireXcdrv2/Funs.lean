@@ -4,6 +4,7 @@
 module
 public import Aeneas
 public import UpWireXcdrv2.Types
+public import UpWireXcdrv2.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -31,6 +32,63 @@ def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
   (Slice U) := {
   eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
 }
+
+/-- [up_core::status::{up_core::status::UCode}::to_i32]:
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 166:4-166:36
+    Name pattern: [up_core::status::{up_core::status::UCode}::to_i32]
+    Visibility: public -/
+@[rust_fun "up_core::status::{up_core::status::UCode}::to_i32"]
+def up_core.status.UCode.impl.to_i32
+  (self : up_core.status.UCode) : Result Std.I32 := do
+  match self with
+  | up_core.status.UCode.Ok => ok 0#i32
+  | up_core.status.UCode.Cancelled => ok 1#i32
+  | up_core.status.UCode.Unknown => ok 2#i32
+  | up_core.status.UCode.InvalidArgument => ok 3#i32
+  | up_core.status.UCode.DeadlineExceeded => ok 4#i32
+  | up_core.status.UCode.NotFound => ok 5#i32
+  | up_core.status.UCode.AlreadyExists => ok 6#i32
+  | up_core.status.UCode.PermissionDenied => ok 7#i32
+  | up_core.status.UCode.ResourceExhausted => ok 8#i32
+  | up_core.status.UCode.FailedPrecondition => ok 9#i32
+  | up_core.status.UCode.Aborted => ok 10#i32
+  | up_core.status.UCode.OutOfRange => ok 11#i32
+  | up_core.status.UCode.Unimplemented => ok 12#i32
+  | up_core.status.UCode.Internal => ok 13#i32
+  | up_core.status.UCode.Unavailable => ok 14#i32
+  | up_core.status.UCode.DataLoss => ok 15#i32
+  | up_core.status.UCode.Unauthenticated => ok 16#i32
+
+/-- [up_core::status::{up_core::status::UStatusCode}::from_code]:
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 406:4-406:47
+    Name pattern: [up_core::status::{up_core::status::UStatusCode}::from_code]
+    Visibility: public -/
+@[rust_fun "up_core::status::{up_core::status::UStatusCode}::from_code"]
+def up_core.status.UStatusCode.impl.from_code
+  (code : up_core.status.UCode) : Result up_core.status.UStatusCode := do
+  let i ← up_core.status.UCode.impl.to_i32 code
+  ok { raw := i }
+
+/-- [up_core::status::{up_core::status::UStatusCode}::INVALID_ARGUMENT]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 370:4-370:36
+    Name pattern: [up_core::status::{up_core::status::UStatusCode}::INVALID_ARGUMENT]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "up_core::status::{up_core::status::UStatusCode}::INVALID_ARGUMENT"]
+def up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  : Result up_core.status.UStatusCode :=
+  up_core.status.UStatusCode.impl.from_code
+    up_core.status.UCode.InvalidArgument
+
+/-- [up_core::status::{up_core::status::UStatusCode}::OUT_OF_RANGE]
+    Source: '/cargo/git/checkouts/up-rust-b8c7e7bac977c57e/f6e85c3/safety-core/crates/up-core/src/status.rs', lines 386:4-386:32
+    Name pattern: [up_core::status::{up_core::status::UStatusCode}::OUT_OF_RANGE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "up_core::status::{up_core::status::UStatusCode}::OUT_OF_RANGE"]
+def up_core.status.UStatusCode.impl.OUT_OF_RANGE
+  : Result up_core.status.UStatusCode :=
+  up_core.status.UStatusCode.impl.from_code up_core.status.UCode.OutOfRange
 
 /-- [up_wire_xcdrv2::bounds::MEMBER_LIMIT]
     Source: 'crates/up-wire-xcdrv2/src/bounds.rs', lines 10:0-10:51 -/
@@ -222,7 +280,7 @@ impl_def bounds.SetupError.Insts.CoreCmpEq : core.cmp.Eq bounds.SetupError := {
 def primitive.LENGTH_LIMIT : Std.U64 := 4294967296#u64
 
 /-- [up_wire_xcdrv2::primitive::array_size]: loop body 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 154:4-167:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 162:4-175:1 -/
 @[rust_loop_body]
 def primitive.array_size_loop.body
   (dimensions : Slice Std.U32) (index : Std.Usize) (total : Std.U64) :
@@ -246,7 +304,7 @@ def primitive.array_size_loop.body
         ok (cont (index1, total1))
 
 /-- [up_wire_xcdrv2::primitive::array_size]: loop 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 154:4-167:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 162:4-175:1 -/
 @[rust_loop]
 def primitive.array_size_loop
   (index : Std.Usize) (dimensions : Slice Std.U32) (total : Std.U64) :
@@ -258,7 +316,7 @@ def primitive.array_size_loop
     (index, total)
 
 /-- [up_wire_xcdrv2::primitive::array_size]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 151:0-167:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 159:0-175:1 -/
 @[reducible]
 def primitive.array_size
   (width : Std.U64) (dimensions : Slice Std.U32) :
@@ -267,7 +325,7 @@ def primitive.array_size
   primitive.array_size_loop 0#usize dimensions width
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Primitive}::byte_width]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 74:4-81:5 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 82:4-89:5 -/
 def primitive.Xcdr2Primitive.impl.byte_width
   (self : primitive.Xcdr2Primitive) : Result Std.U8 := do
   match self with
@@ -284,7 +342,7 @@ def primitive.Xcdr2Primitive.impl.byte_width
   | primitive.Xcdr2Primitive.Boolean => ok 1#u8
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Primitive}::width]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 59:4-66:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 67:4-74:5
     Visibility: public -/
 def primitive.Xcdr2Primitive.impl.width
   (self : primitive.Xcdr2Primitive) : Result Std.U64 := do
@@ -296,7 +354,7 @@ def primitive.Xcdr2Primitive.impl.width
   | _ => ok 8#u64
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::size]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 251:4-253:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 257:4-259:5
     Visibility: public -/
 def primitive.Xcdr2Field.impl.size
   (self : primitive.Xcdr2Field) : Result (Option Std.U64) := do
@@ -304,7 +362,7 @@ def primitive.Xcdr2Field.impl.size
   primitive.array_size i self.dimensions
 
 /-- [up_wire_xcdrv2::primitive::padding]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 115:0-118:1
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 123:0-126:1
     Visibility: public -/
 def primitive.padding (length : Std.U64) : Result Std.U64 := do
   let i ← length % 4#u64
@@ -312,7 +370,7 @@ def primitive.padding (length : Std.U64) : Result Std.U64 := do
   i1 % 4#u64
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Primitive}::gap]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 88:4-95:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 96:4-103:5
     Visibility: public -/
 def primitive.Xcdr2Primitive.impl.gap
   (self : primitive.Xcdr2Primitive) (position : Std.U64) : Result Std.U64 := do
@@ -323,7 +381,7 @@ def primitive.Xcdr2Primitive.impl.gap
   | _ => primitive.padding position
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::placement]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 276:4-288:5 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 282:4-294:5 -/
 def primitive.Xcdr2Field.impl.placement
   (self : primitive.Xcdr2Field) (cursor : Std.U64) :
   Result (Option (Std.U64 × Std.U64))
@@ -483,7 +541,7 @@ def bounds.DistinctNames.Insts.Up_wire_xcdrv2WalkMemberStepSetupError :
 }
 
 /-- [up_wire_xcdrv2::primitive::boolean_octets]: loop body 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 124:4-132:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 132:4-140:1 -/
 @[rust_loop_body]
 def primitive.boolean_octets_loop.body
   (octets : Slice Std.U8) (index : Std.Usize) :
@@ -502,7 +560,7 @@ def primitive.boolean_octets_loop.body
       ok (cont index1)
 
 /-- [up_wire_xcdrv2::primitive::boolean_octets]: loop 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 124:4-132:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 132:4-140:1 -/
 @[rust_loop]
 def primitive.boolean_octets_loop
   (index : Std.Usize) (octets : Slice Std.U8) : Result Bool := do
@@ -511,7 +569,7 @@ def primitive.boolean_octets_loop
     index
 
 /-- [up_wire_xcdrv2::primitive::boolean_octets]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 122:0-132:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 130:0-140:1 -/
 @[reducible]
 def primitive.boolean_octets (octets : Slice Std.U8) : Result Bool := do
   primitive.boolean_octets_loop 0#usize octets
@@ -522,7 +580,7 @@ def primitive.usize_to_u64 (value : Std.Usize) : Result Std.U64 := do
   ok (UScalar.cast .U64 value)
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::admits]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 258:4-269:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 264:4-275:5
     Visibility: public -/
 def primitive.Xcdr2Field.impl.admits
   (self : primitive.Xcdr2Field) (bits : Slice Std.U8) : Result Bool := do
@@ -637,15 +695,27 @@ def bounds.SizeClass.impl.extent
   (self : bounds.SizeClass) : Result Std.U64 := do
   ok self.frame_length
 
+/-- [up_wire_xcdrv2::codec::XCDR2_FORMAT_ID_MIN]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 20:0-20:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def codec.XCDR2_FORMAT_ID_MIN : Std.U16 := 61440#u16
+
+/-- [up_wire_xcdrv2::codec::XCDR2_FORMAT_ID_MAX]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 24:0-24:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def codec.XCDR2_FORMAT_ID_MAX : Std.U16 := 65534#u16
+
 /-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Error}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:15-18:20
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:15-27:20
     Visibility: public -/
 def codec.Xcdr2Error.Insts.CoreCloneClone.clone
   (self : codec.Xcdr2Error) : Result codec.Xcdr2Error := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Error}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:15-18:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:15-27:20 -/
 @[reducible]
 def codec.Xcdr2Error.Insts.CoreCloneClone : core.clone.Clone codec.Xcdr2Error
   := {
@@ -653,7 +723,7 @@ def codec.Xcdr2Error.Insts.CoreCloneClone : core.clone.Clone codec.Xcdr2Error
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::Xcdr2Error}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:9-18:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:9-27:13 -/
 @[reducible]
 def codec.Xcdr2Error.Insts.CoreMarkerCopy : core.marker.Copy codec.Xcdr2Error
   := {
@@ -661,7 +731,7 @@ def codec.Xcdr2Error.Insts.CoreMarkerCopy : core.marker.Copy codec.Xcdr2Error
 }
 
 /-- [up_wire_xcdrv2::codec::{impl core::cmp::PartialEq<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::Xcdr2Error}::eq]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:22-18:31
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:22-27:31
     Visibility: public -/
 def codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error.eq
   (self : codec.Xcdr2Error) (other : codec.Xcdr2Error) : Result Bool := do
@@ -695,7 +765,7 @@ def codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error.eq
   else ok false
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::cmp::PartialEq<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::Xcdr2Error}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:22-18:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:22-27:31 -/
 @[reducible]
 def codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error : core.cmp.PartialEq
   codec.Xcdr2Error codec.Xcdr2Error := {
@@ -703,36 +773,63 @@ def codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::StructuralPartialEq for up_wire_xcdrv2::codec::Xcdr2Error}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:22-18:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:22-27:31 -/
 @[reducible]
 def codec.Xcdr2Error.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq codec.Xcdr2Error := {
 }
 
 /-- [up_wire_xcdrv2::codec::{impl core::cmp::Eq for up_wire_xcdrv2::codec::Xcdr2Error}::assert_fields_are_eq]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:33-18:35
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:33-27:35
     Visibility: public -/
 def codec.Xcdr2Error.Insts.CoreCmpEq.assert_fields_are_eq
   (self : codec.Xcdr2Error) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::cmp::Eq for up_wire_xcdrv2::codec::Xcdr2Error}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 18:33-18:35 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 27:33-27:35 -/
 @[reducible]
 def codec.Xcdr2Error.Insts.CoreCmpEq : core.cmp.Eq codec.Xcdr2Error := {
   partialEqInst := codec.Xcdr2Error.Insts.CoreCmpPartialEqXcdr2Error
   assert_fields_are_eq := codec.Xcdr2Error.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Error}::to_status_code]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 59:4-72:5
+    Visibility: public -/
+def codec.Xcdr2Error.impl.to_status_code
+  (self : codec.Xcdr2Error) : Result up_core.status.UStatusCode := do
+  match self with
+  | codec.Xcdr2Error.ValueCount =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.InvalidValue _ =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.OutputTooSmall =>
+    up_core.status.UStatusCode.impl.OUT_OF_RANGE
+  | codec.Xcdr2Error.Truncated =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.Encapsulation =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.LengthMismatch =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.Misaligned =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.UnknownWriter =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.NonZeroPadding =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+  | codec.Xcdr2Error.InvalidBoolean =>
+    up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+
 /-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 76:15-76:20
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 104:15-104:20
     Visibility: public -/
 def codec.Xcdr2Wire.Insts.CoreCloneClone.clone
   (self : codec.Xcdr2Wire) : Result codec.Xcdr2Wire := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Wire<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 76:15-76:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 104:15-104:20 -/
 @[reducible]
 def codec.Xcdr2Wire.Insts.CoreCloneClone : core.clone.Clone codec.Xcdr2Wire
   := {
@@ -740,7 +837,7 @@ def codec.Xcdr2Wire.Insts.CoreCloneClone : core.clone.Clone codec.Xcdr2Wire
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::Xcdr2Wire<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 76:9-76:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 104:9-104:13 -/
 @[reducible]
 def codec.Xcdr2Wire.Insts.CoreMarkerCopy : core.marker.Copy codec.Xcdr2Wire
   := {
@@ -748,14 +845,14 @@ def codec.Xcdr2Wire.Insts.CoreMarkerCopy : core.marker.Copy codec.Xcdr2Wire
 }
 
 /-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Encoder<'a>}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 85:15-85:20
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 113:15-113:20
     Visibility: public -/
 def codec.Xcdr2Encoder.Insts.CoreCloneClone.clone
   (self : codec.Xcdr2Encoder) : Result codec.Xcdr2Encoder := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Encoder<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 85:15-85:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 113:15-113:20 -/
 @[reducible]
 def codec.Xcdr2Encoder.Insts.CoreCloneClone : core.clone.Clone
   codec.Xcdr2Encoder := {
@@ -763,7 +860,7 @@ def codec.Xcdr2Encoder.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::Xcdr2Encoder<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 85:9-85:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 113:9-113:13 -/
 @[reducible]
 def codec.Xcdr2Encoder.Insts.CoreMarkerCopy : core.marker.Copy
   codec.Xcdr2Encoder := {
@@ -771,14 +868,14 @@ def codec.Xcdr2Encoder.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Decoder<'a>}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 93:15-93:20
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 121:15-121:20
     Visibility: public -/
 def codec.Xcdr2Decoder.Insts.CoreCloneClone.clone
   (self : codec.Xcdr2Decoder) : Result codec.Xcdr2Decoder := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Decoder<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 93:15-93:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 121:15-121:20 -/
 @[reducible]
 def codec.Xcdr2Decoder.Insts.CoreCloneClone : core.clone.Clone
   codec.Xcdr2Decoder := {
@@ -786,7 +883,7 @@ def codec.Xcdr2Decoder.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::Xcdr2Decoder<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 93:9-93:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 121:9-121:13 -/
 @[reducible]
 def codec.Xcdr2Decoder.Insts.CoreMarkerCopy : core.marker.Copy
   codec.Xcdr2Decoder := {
@@ -794,7 +891,7 @@ def codec.Xcdr2Decoder.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::new]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 105:4-113:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 133:4-141:5
     Visibility: public -/
 def codec.Xcdr2Wire.impl.new
   (limits : bounds.CodecBounds) (fields : Slice primitive.Xcdr2Field) :
@@ -807,35 +904,35 @@ def codec.Xcdr2Wire.impl.new
   | core.result.Result.Err error => ok (core.result.Result.Err error)
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::fields]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 117:4-119:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 145:4-147:5
     Visibility: public -/
 def codec.Xcdr2Wire.impl.fields
   (self : codec.Xcdr2Wire) : Result (Slice primitive.Xcdr2Field) := do
   ok self.members
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::size_class]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 122:4-124:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 150:4-152:5
     Visibility: public -/
 def codec.Xcdr2Wire.impl.size_class
   (self : codec.Xcdr2Wire) : Result bounds.SizeClass := do
   ok self.sizes
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::encoder]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 127:4-129:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 155:4-157:5
     Visibility: public -/
 def codec.Xcdr2Wire.impl.encoder
   (self : codec.Xcdr2Wire) : Result codec.Xcdr2Encoder := do
   ok { wire := self }
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Wire<'a>}::decoder]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 132:4-134:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 160:4-162:5
     Visibility: public -/
 def codec.Xcdr2Wire.impl.decoder
   (self : codec.Xcdr2Wire) : Result codec.Xcdr2Decoder := do
   ok { wire := self }
 
 /-- [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberStep<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::MemberValues<'_0>}::step]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 147:4-154:5 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 175:4-182:5 -/
 def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
   (self : codec.MemberValues) (index : Std.Usize) (cursor : Std.U64) :
   Result (core.result.Result Std.U64 codec.Xcdr2Error)
@@ -858,7 +955,7 @@ def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
       else ok (core.result.Result.Err (codec.Xcdr2Error.InvalidValue index))
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberStep<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::MemberValues<'_0>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 143:0-155:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 171:0-183:1 -/
 @[reducible]
 def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error :
   walk.MemberStep codec.MemberValues codec.Xcdr2Error := {
@@ -867,16 +964,39 @@ def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error :
 }
 
 /-- [up_wire_xcdrv2::primitive::u64_to_usize]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 18:0-25:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 18:0-33:1 -/
 def primitive.u64_to_usize (value : Std.U64) : Result (Option Std.Usize) := do
-  let narrow ← lift (UScalar.cast .Usize value)
-  let i ← primitive.usize_to_u64 narrow
-  if i = value
-  then ok (some narrow)
+  let a ← lift (core.num.U64.to_le_bytes value)
+  let b0 ← Array.index_usize a 0#usize
+  let b1 ← Array.index_usize a 1#usize
+  let b2 ← Array.index_usize a 2#usize
+  let b3 ← Array.index_usize a 3#usize
+  let b4 ← Array.index_usize a 4#usize
+  let b5 ← Array.index_usize a 5#usize
+  let b6 ← Array.index_usize a 6#usize
+  let b7 ← Array.index_usize a 7#usize
+  let i ← lift (core.num.U16.from_le_bytes (Array.make 2#usize [ b0, b1 ]))
+  let lo0 ← lift (core.convert.num.FromUsizeU16.from i)
+  let i1 ← lift (core.num.U16.from_le_bytes (Array.make 2#usize [ b2, b3 ]))
+  let lo1 ← lift (core.convert.num.FromUsizeU16.from i1)
+  let i2 ← lift (core.num.U16.from_le_bytes (Array.make 2#usize [ b4, b5 ]))
+  let hi0 ← lift (core.convert.num.FromUsizeU16.from i2)
+  let i3 ← lift (core.num.U16.from_le_bytes (Array.make 2#usize [ b6, b7 ]))
+  let hi1 ← lift (core.convert.num.FromUsizeU16.from i3)
+  let i4 ← lo1 <<< 16#i32
+  let low ← lift (lo0 ||| i4)
+  let i5 ← hi1 <<< 16#i32
+  let high ← lift (hi0 ||| i5)
+  let i6 ← high <<< 16#i32
+  let i7 ← i6 <<< 16#i32
+  let combined ← lift (low ||| i7)
+  let i8 ← primitive.usize_to_u64 combined
+  if i8 = value
+  then ok (some combined)
   else ok none
 
 /-- [up_wire_xcdrv2::codec::place]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 173:0-183:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 201:0-211:1 -/
 def codec.place
   (out : Slice Std.U8) (offset : Std.U64) (octets : Slice Std.U8) :
   Result (Slice Std.U8)
@@ -901,7 +1021,7 @@ def codec.place
         ok (get_mut_back (some target1))
 
 /-- [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberWrite for up_wire_xcdrv2::codec::MemberValues<'_0>}::write]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 159:4-169:5 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 187:4-197:5 -/
 def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberWrite.write
   (self : codec.MemberValues) (index : Std.Usize) (cursor : Std.U64)
   (out : Slice Std.U8) :
@@ -929,7 +1049,7 @@ def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberWrite.write
         ok (stop, out1)
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberWrite for up_wire_xcdrv2::codec::MemberValues<'_0>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 157:0-170:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 185:0-198:1 -/
 @[reducible]
 def codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberWrite : walk.MemberWrite
   codec.MemberValues := {
@@ -977,7 +1097,7 @@ def walk.write_members
   walk.write_members_loop MemberWriteInst member count out 0#usize 0#u64
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Encoded}::header]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 339:4-344:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 345:4-350:5
     Visibility: public -/
 def primitive.Xcdr2Encoded.impl.header
   (self : primitive.Xcdr2Encoded) : Result (Array Std.U8 8#usize) := do
@@ -992,7 +1112,7 @@ def primitive.Xcdr2Encoded.impl.header
   ok (Array.make 8#usize [ 0#u8, 9#u8, 0#u8, pad, b0, b1, b2, b3 ])
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Encoded}::new]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 328:4-335:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 334:4-341:5
     Visibility: public -/
 def primitive.Xcdr2Encoded.impl.new
   (body_length : Std.U64) : Result (Option primitive.Xcdr2Encoded) := do
@@ -1001,7 +1121,7 @@ def primitive.Xcdr2Encoded.impl.new
   else ok (some { delimiter := body_length })
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Encoder<'_0>}::encode_into]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 207:4-235:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 235:4-263:5
     Visibility: public -/
 def codec.Xcdr2Encoder.impl.encode_into
   (self : codec.Xcdr2Encoder) (values : Slice (Slice Std.U8))
@@ -1059,7 +1179,7 @@ def codec.Xcdr2Encoder.impl.encode_into
     | core.result.Result.Err error => ok (core.result.Result.Err error, out)
 
 /-- [up_wire_xcdrv2::codec::octet]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 239:0-244:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 267:0-272:1 -/
 def codec.octet
   (frame : Slice Std.U8) (index : Std.Usize) : Result Std.U64 := do
   let o ←
@@ -1070,7 +1190,7 @@ def codec.octet
   | some value => ok (core.convert.num.FromU64U8.from value)
 
 /-- [up_wire_xcdrv2::codec::delimiter]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 248:0-254:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 276:0-282:1 -/
 def codec.delimiter (frame : Slice Std.U8) : Result Std.U64 := do
   let i ← codec.octet frame 4#usize
   let i1 ← codec.octet frame 5#usize
@@ -1084,7 +1204,7 @@ def codec.delimiter (frame : Slice Std.U8) : Result Std.U64 := do
   ok (core.num.U64.wrapping_add i6 i8)
 
 /-- [up_wire_xcdrv2::primitive::zero_octets]: loop body 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 138:4-146:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 146:4-154:1 -/
 @[rust_loop_body]
 def primitive.zero_octets_loop.body
   (octets : Slice Std.U8) (index : Std.Usize) :
@@ -1103,7 +1223,7 @@ def primitive.zero_octets_loop.body
       ok (cont index1)
 
 /-- [up_wire_xcdrv2::primitive::zero_octets]: loop 0:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 138:4-146:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 146:4-154:1 -/
 @[rust_loop]
 def primitive.zero_octets_loop
   (index : Std.Usize) (octets : Slice Std.U8) : Result Bool := do
@@ -1112,13 +1232,13 @@ def primitive.zero_octets_loop
     index
 
 /-- [up_wire_xcdrv2::primitive::zero_octets]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 136:0-146:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 144:0-154:1 -/
 @[reducible]
 def primitive.zero_octets (octets : Slice Std.U8) : Result Bool := do
   primitive.zero_octets_loop 0#usize octets
 
 /-- [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberStep<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::BodyScan<'_0>}::step]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 265:4-298:5 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 293:4-326:5 -/
 def codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
   (self : codec.BodyScan) (index : Std.Usize) (cursor : Std.U64) :
   Result (core.result.Result Std.U64 codec.Xcdr2Error)
@@ -1196,7 +1316,7 @@ def codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error.step
               else ok (core.result.Result.Err codec.Xcdr2Error.NonZeroPadding)
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberStep<up_wire_xcdrv2::codec::Xcdr2Error> for up_wire_xcdrv2::codec::BodyScan<'_0>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 262:0-299:1 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 290:0-327:1 -/
 @[reducible]
 def codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error :
   walk.MemberStep codec.BodyScan codec.Xcdr2Error := {
@@ -1205,7 +1325,7 @@ def codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error :
 }
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Decoder<'a>}::decode]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 313:4-357:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 341:4-385:5
     Visibility: public -/
 def codec.Xcdr2Decoder.impl.decode
   (self : codec.Xcdr2Decoder) (frame : Slice Std.U8) :
@@ -1290,14 +1410,14 @@ def codec.Xcdr2Decoder.impl.decode
               else ok (core.result.Result.Err codec.Xcdr2Error.Misaligned)
 
 /-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 386:15-386:20
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 414:15-414:20
     Visibility: public -/
 def codec.DecodedBody.Insts.CoreCloneClone.clone
   (self : codec.DecodedBody) : Result codec.DecodedBody := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 386:15-386:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 414:15-414:20 -/
 @[reducible]
 def codec.DecodedBody.Insts.CoreCloneClone : core.clone.Clone codec.DecodedBody
   := {
@@ -1305,7 +1425,7 @@ def codec.DecodedBody.Insts.CoreCloneClone : core.clone.Clone codec.DecodedBody
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}]
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 386:9-386:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 414:9-414:13 -/
 @[reducible]
 def codec.DecodedBody.Insts.CoreMarkerCopy : core.marker.Copy codec.DecodedBody
   := {
@@ -1313,14 +1433,14 @@ def codec.DecodedBody.Insts.CoreMarkerCopy : core.marker.Copy codec.DecodedBody
 }
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}::as_bytes]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 407:4-409:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 435:4-437:5
     Visibility: public -/
 def codec.DecodedBody.impl.as_bytes
   (self : codec.DecodedBody) : Result (Slice Std.U8) := do
   ok self.octets
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}::member]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 416:4-432:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 444:4-460:5
     Visibility: public -/
 def codec.DecodedBody.impl.member
   (self : codec.DecodedBody) (index : Std.Usize) :
@@ -1353,14 +1473,22 @@ def codec.DecodedBody.impl.member
               Std.U8) self.octets { start := a, «end» := b }
 
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::DecodedBody<'a, 'b>}::members]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 447:4-453:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 475:4-481:5
     Visibility: public -/
 def codec.DecodedBody.impl.members
   (self : codec.DecodedBody) : Result codec.MemberViews := do
   ok { body := self, index := 0#usize, cursor := 0#u64 }
 
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::MemberViews<'_1, 'b>}::remaining]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 501:4-503:5
+    Visibility: public -/
+def codec.MemberViews.impl.remaining
+  (self : codec.MemberViews) : Result Std.Usize := do
+  let i := Slice.len self.body.wire.members
+  ok (core.num.Usize.saturating_sub i self.index)
+
 /-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::MemberViews<'_1, 'b>}::next_member]:
-    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 472:4-487:5
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 506:4-521:5
     Visibility: public -/
 def codec.MemberViews.impl.next_member
   (self : codec.MemberViews) :
@@ -1391,15 +1519,430 @@ def codec.MemberViews.impl.next_member
               Std.U8) self.body.octets { start := a, «end» := b }
           ok (o4, { self with index := i, cursor := stop })
 
+/-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::clone]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 553:9-553:14
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.Insts.CoreCloneClone.clone
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result (codec.Xcdr2BodyBuf MAX_BODY)
+  := do
+  let a ← core.array.CloneArray.clone core.clone.CloneU8 self.bytes
+  let i ← lift (core.clone.impls.CloneUsize.clone self.len)
+  ok { bytes := a, len := i }
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 553:9-553:14 -/
+@[reducible]
+def codec.Xcdr2BodyBuf.Insts.CoreCloneClone (MAX_BODY : Std.Usize) :
+  core.clone.Clone (codec.Xcdr2BodyBuf MAX_BODY) := {
+  clone := codec.Xcdr2BodyBuf.Insts.CoreCloneClone.clone
+}
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::new]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 561:4-566:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.impl.new
+  (MAX_BODY : Std.Usize) : Result (codec.Xcdr2BodyBuf MAX_BODY) := do
+  let a := Array.repeat MAX_BODY 0#u8
+  ok { bytes := a, len := 0#usize }
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::len]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 570:4-572:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.impl.len
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result Std.Usize
+  := do
+  ok self.len
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::is_empty]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 576:4-578:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.impl.is_empty
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result Bool
+  := do
+  ok (self.len = 0#usize)
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::as_bytes]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 582:4-588:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.impl.as_bytes
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result (Slice Std.U8)
+  := do
+  let s ← lift (Array.to_slice self.bytes)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)
+      s { «end» := self.len }
+  match o with
+  | none => ok (Array.to_slice (Std.Array.empty Std.U8))
+  | some octets => ok octets
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::clear]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 591:4-594:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.impl.clear
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result (codec.Xcdr2BodyBuf MAX_BODY)
+  := do
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut self.bytes)
+  let s1 ← core.slice.Slice.fill core.clone.CloneU8 s 0#u8
+  let a := to_slice_mut_back s1
+  ok { bytes := a, len := 0#usize }
+
+/-- [up_wire_xcdrv2::codec::{impl core::default::Default for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::default]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 598:4-600:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.Insts.CoreDefaultDefault.default
+  (MAX_BODY : Std.Usize) : Result (codec.Xcdr2BodyBuf MAX_BODY) := do
+  codec.Xcdr2BodyBuf.impl.new MAX_BODY
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::default::Default for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 597:0-601:1 -/
+@[reducible]
+def codec.Xcdr2BodyBuf.Insts.CoreDefaultDefault (MAX_BODY : Std.Usize) :
+  core.default.Default (codec.Xcdr2BodyBuf MAX_BODY) := {
+  default := codec.Xcdr2BodyBuf.Insts.CoreDefaultDefault.default MAX_BODY
+}
+
+/-- [up_wire_xcdrv2::codec::{impl core::cmp::PartialEq<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}::eq]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 604:4-606:5
+    Visibility: public -/
+def codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf.eq
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2BodyBuf MAX_BODY)
+  (other : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result Bool
+  := do
+  if self.len = other.len
+  then
+    let s ← codec.Xcdr2BodyBuf.impl.as_bytes self
+    let s1 ← codec.Xcdr2BodyBuf.impl.as_bytes other
+    core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s s1
+  else ok false
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::cmp::PartialEq<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 603:0-607:1 -/
+@[reducible]
+def codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf (MAX_BODY :
+  Std.Usize) : core.cmp.PartialEq (codec.Xcdr2BodyBuf MAX_BODY)
+  (codec.Xcdr2BodyBuf MAX_BODY) := {
+  eq := codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf.eq
+}
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::cmp::Eq for up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 609:0-609:60 -/
+@[reducible]
+impl_def codec.Xcdr2BodyBuf.Insts.CoreCmpEq (MAX_BODY : Std.Usize) :
+  core.cmp.Eq (codec.Xcdr2BodyBuf MAX_BODY) := {
+  partialEqInst := codec.Xcdr2BodyBuf.Insts.CoreCmpPartialEqXcdr2BodyBuf
+    MAX_BODY
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    (codec.Xcdr2BodyBuf.Insts.CoreCmpEq MAX_BODY)
+}
+
+/-- [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberWrite for up_wire_xcdrv2::codec::BodyPack<'_0>}::write]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 638:4-647:5 -/
+def codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite.write
+  (self : codec.BodyPack) (index : Std.Usize) (cursor : Std.U64)
+  (out : Slice Std.U8) :
+  Result (Std.U64 × (Slice Std.U8))
+  := do
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+      primitive.Xcdr2Field) self.fields index
+  let o1 ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Slice Std.U8))
+      self.values index
+  match o with
+  | none => ok (cursor, out)
+  | some xf =>
+    match o1 with
+    | none => ok (cursor, out)
+    | some bits =>
+      let o2 ← primitive.Xcdr2Field.impl.placement xf cursor
+      match o2 with
+      | none => ok (cursor, out)
+      | some p =>
+        let (start, stop) := p
+        let out1 ← codec.place out start bits
+        ok (stop, out1)
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl up_wire_xcdrv2::walk::MemberWrite for up_wire_xcdrv2::codec::BodyPack<'_0>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 636:0-648:1 -/
+@[reducible]
+def codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite : walk.MemberWrite
+  codec.BodyPack := {
+  write := codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite.write
+}
+
+/-- [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::clone]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 657:15-657:20
+    Visibility: public -/
+def codec.Xcdr2Codec.Insts.CoreCloneClone.clone
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY) :
+  Result (codec.Xcdr2Codec MAX_BODY)
+  := do
+  ok self
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::clone::Clone for up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 657:15-657:20 -/
+@[reducible]
+def codec.Xcdr2Codec.Insts.CoreCloneClone (MAX_BODY : Std.Usize) :
+  core.clone.Clone (codec.Xcdr2Codec MAX_BODY) := {
+  clone := codec.Xcdr2Codec.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl core::marker::Copy for up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 657:9-657:13 -/
+@[reducible]
+def codec.Xcdr2Codec.Insts.CoreMarkerCopy (MAX_BODY : Std.Usize) :
+  core.marker.Copy (codec.Xcdr2Codec MAX_BODY) := {
+  cloneInst := codec.Xcdr2Codec.Insts.CoreCloneClone MAX_BODY
+}
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::new]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 674:4-682:5
+    Visibility: public -/
+def codec.Xcdr2Codec.impl.new
+  (MAX_BODY : Std.Usize) (wire : codec.Xcdr2Wire)
+  (format : up_core.frame.WireFormatId) :
+  Result (core.result.Result (codec.Xcdr2Codec MAX_BODY)
+    up_core.status.UStatusCode)
+  := do
+  if format < codec.XCDR2_FORMAT_ID_MIN
+  then
+    let uc ← up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+    ok (core.result.Result.Err uc)
+  else
+    if format > codec.XCDR2_FORMAT_ID_MAX
+    then
+      let uc ← up_core.status.UStatusCode.impl.INVALID_ARGUMENT
+      ok (core.result.Result.Err uc)
+    else
+      let i ← bounds.SizeClass.impl.body_length wire.sizes
+      let i1 ← primitive.usize_to_u64 MAX_BODY
+      if i > i1
+      then
+        let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+        ok (core.result.Result.Err uc)
+      else ok (core.result.Result.Ok { wire, format := format })
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::wire]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 685:4-687:5
+    Visibility: public -/
+def codec.Xcdr2Codec.impl.wire
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY) :
+  Result codec.Xcdr2Wire
+  := do
+  ok self.wire
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::format]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 690:4-692:5
+    Visibility: public -/
+def codec.Xcdr2Codec.impl.format
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY) :
+  Result up_core.frame.WireFormatId
+  := do
+  ok self.format
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::pack]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 701:4-727:5
+    Visibility: public -/
+def codec.Xcdr2Codec.impl.pack
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY)
+  (values : Slice (Slice Std.U8)) (out : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result ((core.result.Result Unit codec.Xcdr2Error) × (codec.Xcdr2BodyBuf
+    MAX_BODY))
+  := do
+  let i := Slice.len self.wire.members
+  let i1 := Slice.len values
+  if i != i1
+  then ok (core.result.Result.Err codec.Xcdr2Error.ValueCount, out)
+  else
+    let i2 := Slice.len self.wire.members
+    let r ←
+      walk.walk codec.MemberValues.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error
+        { fields := self.wire.members, values } 0#usize i2 0#u64
+    match r with
+    | core.result.Result.Ok _ =>
+      let i3 ← bounds.SizeClass.impl.body_length self.wire.sizes
+      let o ← primitive.u64_to_usize i3
+      match o with
+      | none =>
+        ok (core.result.Result.Err codec.Xcdr2Error.OutputTooSmall, out)
+      | some body_len =>
+        if body_len > MAX_BODY
+        then ok (core.result.Result.Err codec.Xcdr2Error.OutputTooSmall, out)
+        else
+          let (storage, to_slice_mut_back) ←
+            lift (Array.to_slice_mut out.bytes)
+          let storage1 ←
+            core.slice.Slice.fill core.clone.CloneU8 storage 0#u8
+          let i4 := Slice.len self.wire.members
+          let storage2 ←
+            walk.write_members
+              codec.BodyPack.Insts.Up_wire_xcdrv2WalkMemberWrite
+              { fields := self.wire.members, values } i4 storage1
+          let a := to_slice_mut_back storage2
+          ok (core.result.Result.Ok (), { bytes := a, len := body_len })
+    | core.result.Result.Err error => ok (core.result.Result.Err error, out)
+
+/-- [up_wire_xcdrv2::codec::{up_wire_xcdrv2::codec::Xcdr2Codec<'a, MAX_BODY>}::view]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 736:4-762:5
+    Visibility: public -/
+def codec.Xcdr2Codec.impl.view
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY)
+  (body : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result (core.result.Result codec.DecodedBody codec.Xcdr2Error)
+  := do
+  let i ← primitive.usize_to_u64 body.len
+  let i1 ← bounds.SizeClass.impl.body_length self.wire.sizes
+  if i != i1
+  then ok (core.result.Result.Err codec.Xcdr2Error.LengthMismatch)
+  else
+    let s ← lift (Array.to_slice body.bytes)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeToUsizeSlice
+        Std.U8) s { «end» := body.len }
+    match o with
+    | none => ok (core.result.Result.Err codec.Xcdr2Error.LengthMismatch)
+    | some octets =>
+      let i2 := Slice.len self.wire.members
+      let r ←
+        walk.walk codec.BodyScan.Insts.Up_wire_xcdrv2WalkMemberStepXcdr2Error
+          { fields := self.wire.members, body := octets } 0#usize i2 0#u64
+      match r with
+      | core.result.Result.Ok _ =>
+        ok (core.result.Result.Ok { wire := self.wire, octets })
+      | core.result.Result.Err error => ok (core.result.Result.Err error)
+
+/-- [up_wire_xcdrv2::codec::{impl up_core::wire::WireCodec<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2Codec<'_0, MAX_BODY>}::decode_into]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 797:4-815:5
+    Visibility: public -/
+def codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.decode_into
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY)
+  (bytes : Slice Std.U8) (out : codec.Xcdr2BodyBuf MAX_BODY) :
+  Result ((core.result.Result Unit up_core.status.UStatusCode) ×
+    (codec.Xcdr2BodyBuf MAX_BODY))
+  := do
+  let xd ← codec.Xcdr2Wire.impl.decoder self.wire
+  let r ← codec.Xcdr2Decoder.impl.decode xd bytes
+  match r with
+  | core.result.Result.Ok db =>
+    let octets ← codec.DecodedBody.impl.as_bytes db
+    let body_len := Slice.len octets
+    if body_len > MAX_BODY
+    then
+      let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+      ok (core.result.Result.Err uc, out)
+    else
+      let (storage, to_slice_mut_back) ← lift (Array.to_slice_mut out.bytes)
+      let storage1 ← core.slice.Slice.fill core.clone.CloneU8 storage 0#u8
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeToUsizeSlice
+          Std.U8) storage1 { «end» := body_len }
+      match o with
+      | none =>
+        let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+        let storage2 := get_mut_back none
+        let a := to_slice_mut_back storage2
+        ok (core.result.Result.Err uc, { out with bytes := a })
+      | some dst =>
+        let dst1 ←
+          core.slice.Slice.copy_from_slice core.marker.CopyU8 dst octets
+        let storage2 := get_mut_back (some dst1)
+        let a := to_slice_mut_back storage2
+        ok (core.result.Result.Ok (), { bytes := a, len := body_len })
+  | core.result.Result.Err error =>
+    let uc ← codec.Xcdr2Error.impl.to_status_code error
+    ok (core.result.Result.Err uc, out)
+
+/-- [up_wire_xcdrv2::codec::{impl up_core::wire::WireCodec<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2Codec<'_0, MAX_BODY>}::encode]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 772:4-795:5
+    Visibility: public -/
+def codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.encode
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY)
+  (msg : codec.Xcdr2BodyBuf MAX_BODY) (out : Slice Std.U8) :
+  Result ((core.result.Result Std.Usize up_core.status.UStatusCode) × (Slice
+    Std.U8))
+  := do
+  let r ← codec.Xcdr2Codec.impl.view self msg
+  match r with
+  | core.result.Result.Ok db =>
+    let extent ← bounds.SizeClass.impl.extent self.wire.sizes
+    let o ← primitive.u64_to_usize extent
+    match o with
+    | none =>
+      let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+      ok (core.result.Result.Err uc, out)
+    | some length =>
+      let i := Slice.len out
+      if length > i
+      then
+        let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+        ok (core.result.Result.Err uc, out)
+      else
+        let i1 ← bounds.SizeClass.impl.body_length self.wire.sizes
+        let o1 ← primitive.Xcdr2Encoded.impl.new i1
+        match o1 with
+        | none =>
+          let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+          ok (core.result.Result.Err uc, out)
+        | some encoded =>
+          let (o2, get_mut_back) ←
+            core.slice.Slice.get_mut
+              (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) out
+              { «end» := length }
+          match o2 with
+          | none =>
+            let uc ← up_core.status.UStatusCode.impl.OUT_OF_RANGE
+            let out1 := get_mut_back none
+            ok (core.result.Result.Err uc, out1)
+          | some frame =>
+            let frame1 ← core.slice.Slice.fill core.clone.CloneU8 frame 0#u8
+            let out1 := get_mut_back (some frame1)
+            let a ← primitive.Xcdr2Encoded.impl.header encoded
+            let s ← lift (Array.to_slice a)
+            let out2 ← codec.place out1 0#u64 s
+            let s1 ← codec.DecodedBody.impl.as_bytes db
+            let out3 ← codec.place out2 8#u64 s1
+            ok (core.result.Result.Ok length, out3)
+  | core.result.Result.Err error =>
+    let uc ← codec.Xcdr2Error.impl.to_status_code error
+    ok (core.result.Result.Err uc, out)
+
+/-- [up_wire_xcdrv2::codec::{impl up_core::wire::WireCodec<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2Codec<'_0, MAX_BODY>}::wire_format]:
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 768:4-770:5
+    Visibility: public -/
+def codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.wire_format
+  {MAX_BODY : Std.Usize} (self : codec.Xcdr2Codec MAX_BODY) :
+  Result up_core.frame.WireFormatId
+  := do
+  ok self.format
+
+/-- Trait implementation: [up_wire_xcdrv2::codec::{impl up_core::wire::WireCodec<up_wire_xcdrv2::codec::Xcdr2BodyBuf<MAX_BODY>> for up_wire_xcdrv2::codec::Xcdr2Codec<'_0, MAX_BODY>}]
+    Source: 'crates/up-wire-xcdrv2/src/codec.rs', lines 765:0-816:1 -/
+@[reducible]
+def codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf (MAX_BODY :
+  Std.Usize) : up_core.wire.WireCodec (codec.Xcdr2Codec MAX_BODY)
+  (codec.Xcdr2BodyBuf MAX_BODY) := {
+  wire_format :=
+    codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.wire_format
+  encode := codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.encode
+  decode_into :=
+    codec.Xcdr2Codec.Insts.Up_coreWireWireCodecXcdr2BodyBuf.decode_into
+}
+
 /-- [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Primitive}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:15-29:20
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:15-37:20
     Visibility: public -/
 def primitive.Xcdr2Primitive.Insts.CoreCloneClone.clone
   (self : primitive.Xcdr2Primitive) : Result primitive.Xcdr2Primitive := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Primitive}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:15-29:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:15-37:20 -/
 @[reducible]
 def primitive.Xcdr2Primitive.Insts.CoreCloneClone : core.clone.Clone
   primitive.Xcdr2Primitive := {
@@ -1407,7 +1950,7 @@ def primitive.Xcdr2Primitive.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::marker::Copy for up_wire_xcdrv2::primitive::Xcdr2Primitive}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:9-29:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:9-37:13 -/
 @[reducible]
 def primitive.Xcdr2Primitive.Insts.CoreMarkerCopy : core.marker.Copy
   primitive.Xcdr2Primitive := {
@@ -1415,7 +1958,7 @@ def primitive.Xcdr2Primitive.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_wire_xcdrv2::primitive::{impl core::cmp::PartialEq<up_wire_xcdrv2::primitive::Xcdr2Primitive> for up_wire_xcdrv2::primitive::Xcdr2Primitive}::eq]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:22-29:31
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:22-37:31
     Visibility: public -/
 def primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive.eq
   (self : primitive.Xcdr2Primitive) (other : primitive.Xcdr2Primitive) :
@@ -1426,7 +1969,7 @@ def primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::cmp::PartialEq<up_wire_xcdrv2::primitive::Xcdr2Primitive> for up_wire_xcdrv2::primitive::Xcdr2Primitive}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:22-29:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:22-37:31 -/
 @[reducible]
 def primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive :
   core.cmp.PartialEq primitive.Xcdr2Primitive primitive.Xcdr2Primitive := {
@@ -1434,14 +1977,14 @@ def primitive.Xcdr2Primitive.Insts.CoreCmpPartialEqXcdr2Primitive :
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::marker::StructuralPartialEq for up_wire_xcdrv2::primitive::Xcdr2Primitive}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:22-29:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:22-37:31 -/
 @[reducible]
 def primitive.Xcdr2Primitive.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq primitive.Xcdr2Primitive := {
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::cmp::Eq for up_wire_xcdrv2::primitive::Xcdr2Primitive}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 29:33-29:35 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 37:33-37:35 -/
 @[reducible]
 impl_def primitive.Xcdr2Primitive.Insts.CoreCmpEq : core.cmp.Eq
   primitive.Xcdr2Primitive := {
@@ -1452,7 +1995,7 @@ impl_def primitive.Xcdr2Primitive.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Primitive}::admits]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 99:4-110:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 107:4-118:5
     Visibility: public -/
 def primitive.Xcdr2Primitive.impl.admits
   (self : primitive.Xcdr2Primitive) (bits : Std.U64) : Result Bool := do
@@ -1530,14 +2073,14 @@ def primitive.Xcdr2Primitive.impl.admits
   | primitive.Xcdr2Primitive.Boolean => ok (bits <= 1#u64)
 
 /-- [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 187:15-187:20
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 195:15-195:20
     Visibility: public -/
 def primitive.Xcdr2Field.Insts.CoreCloneClone.clone
   (self : primitive.Xcdr2Field) : Result primitive.Xcdr2Field := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Field<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 187:15-187:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 195:15-195:20 -/
 @[reducible]
 def primitive.Xcdr2Field.Insts.CoreCloneClone : core.clone.Clone
   primitive.Xcdr2Field := {
@@ -1545,7 +2088,7 @@ def primitive.Xcdr2Field.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::marker::Copy for up_wire_xcdrv2::primitive::Xcdr2Field<'a>}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 187:9-187:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 195:9-195:13 -/
 @[reducible]
 def primitive.Xcdr2Field.Insts.CoreMarkerCopy : core.marker.Copy
   primitive.Xcdr2Field := {
@@ -1553,7 +2096,7 @@ def primitive.Xcdr2Field.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::array]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 236:4-244:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 242:4-250:5
     Visibility: public -/
 def primitive.Xcdr2Field.impl.array
   (label : Slice Std.U8) (kind : primitive.Xcdr2Primitive)
@@ -1563,7 +2106,7 @@ def primitive.Xcdr2Field.impl.array
   ok { label, kind, dimensions, mandatory := false, default_bits := none }
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::scalar]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 231:4-233:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 237:4-239:5
     Visibility: public -/
 def primitive.Xcdr2Field.impl.scalar
   (label : Slice Std.U8) (kind : primitive.Xcdr2Primitive) :
@@ -1572,15 +2115,33 @@ def primitive.Xcdr2Field.impl.scalar
   let s ← lift (Array.to_slice (Std.Array.empty Std.U32))
   primitive.Xcdr2Field.impl.array label kind s
 
+/-- [up_wire_xcdrv2::primitive::{impl core::convert::From<(&'a str, up_wire_xcdrv2::primitive::Xcdr2Primitive)> for up_wire_xcdrv2::primitive::Xcdr2Field<'a>}::from]:
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 230:4-232:5
+    Visibility: public -/
+def primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive.from
+  (p : (Str × primitive.Xcdr2Primitive)) : Result primitive.Xcdr2Field := do
+  let («name», kind) := p
+  let s ← core.str.Str.impl.as_bytes «name»
+  primitive.Xcdr2Field.impl.scalar s kind
+
+/-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::convert::From<(&'a str, up_wire_xcdrv2::primitive::Xcdr2Primitive)> for up_wire_xcdrv2::primitive::Xcdr2Field<'a>}]
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 228:0-233:1 -/
+@[reducible]
+def primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive :
+  core.convert.From primitive.Xcdr2Field (Str × primitive.Xcdr2Primitive) := {
+  «from» :=
+    primitive.Xcdr2Field.Insts.CoreConvertFromPairSharedAStrXcdr2Primitive.from
+}
+
 /-- [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Encoded}::clone]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:15-318:20
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:15-324:20
     Visibility: public -/
 def primitive.Xcdr2Encoded.Insts.CoreCloneClone.clone
   (self : primitive.Xcdr2Encoded) : Result primitive.Xcdr2Encoded := do
   ok self
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::clone::Clone for up_wire_xcdrv2::primitive::Xcdr2Encoded}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:15-318:20 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:15-324:20 -/
 @[reducible]
 def primitive.Xcdr2Encoded.Insts.CoreCloneClone : core.clone.Clone
   primitive.Xcdr2Encoded := {
@@ -1588,7 +2149,7 @@ def primitive.Xcdr2Encoded.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::marker::Copy for up_wire_xcdrv2::primitive::Xcdr2Encoded}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:9-318:13 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:9-324:13 -/
 @[reducible]
 def primitive.Xcdr2Encoded.Insts.CoreMarkerCopy : core.marker.Copy
   primitive.Xcdr2Encoded := {
@@ -1596,7 +2157,7 @@ def primitive.Xcdr2Encoded.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_wire_xcdrv2::primitive::{impl core::cmp::PartialEq<up_wire_xcdrv2::primitive::Xcdr2Encoded> for up_wire_xcdrv2::primitive::Xcdr2Encoded}::eq]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:22-318:31
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:22-324:31
     Visibility: public -/
 def primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded.eq
   (self : primitive.Xcdr2Encoded) (other : primitive.Xcdr2Encoded) :
@@ -1605,7 +2166,7 @@ def primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded.eq
   ok (self.delimiter = other.delimiter)
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::cmp::PartialEq<up_wire_xcdrv2::primitive::Xcdr2Encoded> for up_wire_xcdrv2::primitive::Xcdr2Encoded}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:22-318:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:22-324:31 -/
 @[reducible]
 def primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded :
   core.cmp.PartialEq primitive.Xcdr2Encoded primitive.Xcdr2Encoded := {
@@ -1613,21 +2174,21 @@ def primitive.Xcdr2Encoded.Insts.CoreCmpPartialEqXcdr2Encoded :
 }
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::marker::StructuralPartialEq for up_wire_xcdrv2::primitive::Xcdr2Encoded}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:22-318:31 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:22-324:31 -/
 @[reducible]
 def primitive.Xcdr2Encoded.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq primitive.Xcdr2Encoded := {
 }
 
 /-- [up_wire_xcdrv2::primitive::{impl core::cmp::Eq for up_wire_xcdrv2::primitive::Xcdr2Encoded}::assert_fields_are_eq]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:33-318:35
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:33-324:35
     Visibility: public -/
 def primitive.Xcdr2Encoded.Insts.CoreCmpEq.assert_fields_are_eq
   (self : primitive.Xcdr2Encoded) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [up_wire_xcdrv2::primitive::{impl core::cmp::Eq for up_wire_xcdrv2::primitive::Xcdr2Encoded}]
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 318:33-318:35 -/
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 324:33-324:35 -/
 @[reducible]
 def primitive.Xcdr2Encoded.Insts.CoreCmpEq : core.cmp.Eq primitive.Xcdr2Encoded
   := {
@@ -1637,21 +2198,21 @@ def primitive.Xcdr2Encoded.Insts.CoreCmpEq : core.cmp.Eq primitive.Xcdr2Encoded
 }
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Encoded}::body_length]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 348:4-350:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 354:4-356:5
     Visibility: public -/
 def primitive.Xcdr2Encoded.impl.body_length
   (self : primitive.Xcdr2Encoded) : Result Std.U64 := do
   ok self.delimiter
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Encoded}::padding]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 354:4-356:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 360:4-362:5
     Visibility: public -/
 def primitive.Xcdr2Encoded.impl.padding
   (self : primitive.Xcdr2Encoded) : Result Std.U64 := do
   primitive.padding self.delimiter
 
 /-- [up_wire_xcdrv2::primitive::{up_wire_xcdrv2::primitive::Xcdr2Encoded}::length]:
-    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 360:4-365:5
+    Source: 'crates/up-wire-xcdrv2/src/primitive.rs', lines 366:4-371:5
     Visibility: public -/
 def primitive.Xcdr2Encoded.impl.length
   (self : primitive.Xcdr2Encoded) : Result Std.U64 := do

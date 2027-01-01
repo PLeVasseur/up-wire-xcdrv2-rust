@@ -6,9 +6,11 @@ use core::error::Error;
 use core::fmt::{Debug, Display};
 use core::hash::Hash;
 use core::mem::size_of;
+use up_core::WireCodec;
 use up_wire_xcdrv2::{
     CodecBounds, DecodedBody, EncodedScalar, MemberViews, ScalarError, SetupError, SizeClass,
-    Xcdr2Decoder, Xcdr2Encoded, Xcdr2Encoder, Xcdr2Error, Xcdr2Field, Xcdr2Primitive, Xcdr2Wire,
+    Xcdr2BodyBuf, Xcdr2Codec, Xcdr2Decoder, Xcdr2Encoded, Xcdr2Encoder, Xcdr2Error, Xcdr2Field,
+    Xcdr2Primitive, Xcdr2Wire, XCDR2_FORMAT_ID_MIN,
 };
 
 /// Fails to compile unless each type meets every listed bound.
@@ -53,12 +55,15 @@ macro_rules! assert_small_copy {
 assert_impl!(
     CodecBounds, SizeClass, SetupError, ScalarError, EncodedScalar, Xcdr2Primitive,
     Xcdr2Field<'static>, Xcdr2Encoded, Xcdr2Error, Xcdr2Wire<'static>, Xcdr2Encoder<'static>,
-    Xcdr2Decoder<'static>, DecodedBody<'static, 'static>, MemberViews<'static, 'static>
+    Xcdr2Decoder<'static>, DecodedBody<'static, 'static>, MemberViews<'static, 'static>,
+    Xcdr2BodyBuf<64>, Xcdr2Codec<'static, 64>
     => Send + Sync + Debug + PartialEq + Eq
 );
-assert_impl!(Xcdr2Primitive, CodecBounds, SizeClass, Xcdr2Encoded, EncodedScalar => Hash);
+assert_impl!(Xcdr2Primitive, CodecBounds, SizeClass, Xcdr2Encoded, EncodedScalar, Xcdr2BodyBuf<64> => Hash);
 assert_impl!(SetupError, ScalarError, Xcdr2Error => Display + Error + Hash);
 assert_impl!(MemberViews<'static, 'static> => ExactSizeIterator<Item = &'static [u8]>);
+assert_impl!(Xcdr2BodyBuf<64> => Default + Clone);
+assert_impl!(Xcdr2Codec<'static, 64> => WireCodec<Message = Xcdr2BodyBuf<64>>);
 
 assert_small_copy!(CodecBounds, 64);
 assert_small_copy!(SizeClass, 64);
@@ -73,9 +78,11 @@ assert_small_copy!(Xcdr2Wire<'static>, 64);
 assert_small_copy!(Xcdr2Encoder<'static>, 64);
 assert_small_copy!(Xcdr2Decoder<'static>, 64);
 assert_small_copy!(DecodedBody<'static, 'static>, 64);
+assert_small_copy!(Xcdr2Codec<'static, 64>, 64);
 // A duplicate of an iterator would silently keep its own place.
 assert_not_impl!(MemberViews<'_, '_>: Copy);
 assert_not_impl!(MemberViews<'_, '_>: Clone);
+assert_not_impl!(Xcdr2BodyBuf<64>: Copy);
 
 // Declarations can live in a `const` or `static`.
 const FIELDS: [Xcdr2Field<'static>; 2] = [
@@ -131,6 +138,18 @@ fn debug_of_a_received_body_reveals_only_sizes() -> Result<(), Box<dyn Error>> {
     assert_eq!(
         format!("{left:?}"),
         "DecodedBody { members: 2, body_len: 6 }"
+    );
+    let codec = Xcdr2Codec::<16>::new(wire, up_core::WireFormatId(XCDR2_FORMAT_ID_MIN))
+        .map_err(|_| "codec setup")?;
+    let mut left_buf = Xcdr2BodyBuf::<16>::new();
+    let mut right_buf = Xcdr2BodyBuf::<16>::new();
+    codec.pack(&[&[0], &[1, 2, 3, 4]], &mut left_buf)?;
+    codec.pack(&[&[1], &[5, 6, 7, 8]], &mut right_buf)?;
+    assert!(left_buf != right_buf);
+    assert_same_debug(&left_buf, &right_buf);
+    assert_eq!(
+        format!("{left_buf:?}"),
+        "Xcdr2BodyBuf { len: 6, capacity: 16 }"
     );
     Ok(())
 }
@@ -280,7 +299,7 @@ fn scalars_round_trip_at_their_own_width() {
     }
     // The raw conversion refuses a sign-extended pattern instead of truncating it.
     assert_eq!(
-        P::I16.encode_scalar(-1_i16 as u64),
+        P::I16.encode_scalar(i64::from(-1_i16).cast_unsigned()),
         Err(ScalarError::OutOfRange)
     );
 }

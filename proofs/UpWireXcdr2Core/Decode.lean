@@ -649,6 +649,23 @@ theorem members_spec (b : codec.DecodedBody) (limit : Nat) (hb : BodyOK b limit)
     codec.DecodedBody.impl.members b ⦃ r => r.body = b ∧ r.index.val = 0 ∧ ViewsOK r limit ⦄ := by
   simp [codec.DecodedBody.impl.members, ViewsOK, hb, offsetOf, bodyLength]
 
+/-- `remaining` returns the exact count of unread members. -/
+@[step]
+theorem remaining_spec (v : codec.MemberViews) :
+    codec.MemberViews.impl.remaining v ⦃ r =>
+      r.val = v.body.wire.members.length - v.index.val ⦄ := by
+  unfold codec.MemberViews.impl.remaining
+  simp only [WP.spec_ok, core.num.Usize.saturating_sub, UScalar.saturating_sub]
+  have hl : (Slice.len v.body.wire.members).val = v.body.wire.members.length := by simp
+  have hb : v.body.wire.members.length ≤ Usize.max := slice_len_le_max _
+  have hmax := usize_max_eq
+  rw [UScalar.size_def] at hmax
+  change (BitVec.ofNat UScalarTy.Usize.numBits
+    (Max.max 0 ((Slice.len v.body.wire.members).val - v.index.val))).toNat =
+    v.body.wire.members.length - v.index.val
+  rw [BitVec.toNat_ofNat, hl, Nat.max_eq_right (Nat.zero_le _)]
+  exact Nat.mod_eq_of_lt (by omega)
+
 /-- `next_member` returns the spec's member at the current index and moves on by one. After the
 last member it returns `None` and stays there. -/
 @[step]

@@ -1,24 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
-//! check-target-elf probe for up-wire-xcdrv2 C2: opaque inputs keep the operations called here in
+//! `up-elf-check` probe for up-wire-xcdrv2: opaque inputs keep the operations called here in
 //! the linked image, where the zero-trap, zero-panic and stack audits see them.
 //!
-//! Called: every public function and inherent method that runs on the target, every derived
-//! `Clone`, and `PartialEq` of the error types, `CodecBounds`, `SizeClass`, `Xcdr2Primitive` and
-//! `Xcdr2Encoded`.
+//! Called: every public function and inherent method that runs on the target, `From<(&str, _)>`
+//! for `Xcdr2Field`, `up_core::WireCodec` on `Xcdr2Codec` composed with `encode_framed` and
+//! `decode_framed`, every derived `Clone`, and `PartialEq` of the error types, `CodecBounds`,
+//! `SizeClass`, `Xcdr2Primitive`, `Xcdr2Encoded` and `Xcdr2BodyBuf`.
 //!
-//! Not called, so without a stack figure: the `Iterator` impls of `MemberViews` (`next_member` is
-//! called), `From<(&str, _)>` for `Xcdr2Field`, the cold `Debug`, `Display` and `Error` impls,
-//! `Hash`, and `PartialEq` of the other types. The trap and panic audit of the crate object still
-//! covers any of their code that the crate itself emits. `Xcdr2Field::scalar` and
-//! `Xcdr2Field::array` run only at compile time, in the statics below.
+//! Not called, so without a stack figure: the `Iterator` impls of `MemberViews` (`next_member` and
+//! `remaining` are called), the cold `Debug`, `Display` and `Error` impls, `Hash`, and `PartialEq`
+//! of the other types. The trap and panic audit of the crate object still covers any of their code
+//! that the crate itself emits. `Xcdr2Field::scalar` and `Xcdr2Field::array` run only at compile
+//! time, in the statics below.
 //!
 //! Inputs pass through `black_box`; results are observed as scalars or through an inlined XOR
 //! fold over bytes, never by escaping a whole aggregate.
 
 use core::hint::black_box;
+use up_core::wire::{decode_framed, encode_framed, NoEnvelope, WireCodec};
+use up_core::WireFormatId;
 use up_wire_xcdrv2::{
-    padding, CodecBounds, EncodedScalar, ScalarError, SetupError, SizeClass, Xcdr2Encoded,
-    Xcdr2Error, Xcdr2Field, Xcdr2Primitive, Xcdr2Wire,
+    padding, CodecBounds, EncodedScalar, ScalarError, SetupError, SizeClass, Xcdr2BodyBuf,
+    Xcdr2Codec, Xcdr2Encoded, Xcdr2Error, Xcdr2Field, Xcdr2Primitive, Xcdr2Wire,
+    XCDR2_FORMAT_ID_MIN,
 };
 
 static DIMS: [u32; 2] = [2, 3];
@@ -64,6 +68,7 @@ fn see_codec(e: Xcdr2Error) {
     if let Xcdr2Error::InvalidValue { index } = e {
         black_box(index);
     }
+    black_box(e.to_status_code().raw_code());
     black_box(e == black_box(Xcdr2Error::Misaligned));
 }
 
@@ -109,6 +114,8 @@ fn probe_primitive() {
     let g = f.clone();
     black_box(g.size());
     black_box(f.admits(black_box(&VALUE1[..])));
+    let from_str = Xcdr2Field::from((black_box("flag"), black_box(Xcdr2Primitive::Boolean)));
+    black_box(from_str.size());
     match Xcdr2Encoded::new(black_box(26)) {
         Some(e) => {
             black_box(fold(&e.header()));
@@ -173,9 +180,11 @@ fn probe_codec() {
             let body = body.clone();
             black_box(fold(body.as_bytes()));
             let mut members = body.members();
+            black_box(members.remaining());
             while let Some(m) = members.next_member() {
                 black_box(fold(m));
             }
+            black_box(members.remaining());
             match body.member(black_box(2)) {
                 Some(m) => {
                     black_box(fold(m));
@@ -189,9 +198,72 @@ fn probe_codec() {
     }
 }
 
+#[inline(never)]
+fn probe_wire_codec() {
+    let fields = black_box(&FIELDS[..]);
+    let limits = CodecBounds {
+        max_size: black_box(64),
+    };
+    let wire = match Xcdr2Wire::new(limits, fields) {
+        Ok(w) => w,
+        Err(e) => {
+            see_setup(e);
+            return;
+        }
+    };
+    let codec = match Xcdr2Codec::<32>::new(wire, WireFormatId(black_box(XCDR2_FORMAT_ID_MIN))) {
+        Ok(c) => c.clone(),
+        Err(code) => {
+            black_box(code.raw_code());
+            return;
+        }
+    };
+    black_box(codec.wire().size_class().extent());
+    black_box(codec.format().0);
+    black_box(codec.wire_format().0);
+    let values: [&[u8]; 3] = [&VALUE0, &VALUE1, &VALUE2];
+    let mut msg = Xcdr2BodyBuf::<32>::default();
+    black_box(msg.is_empty());
+    if let Err(e) = codec.pack(black_box(&values[..]), &mut msg) {
+        see_codec(e);
+        return;
+    }
+    black_box(msg.len());
+    black_box(fold(msg.as_bytes()));
+    let mut out = [0u8; 40];
+    let written = match encode_framed(&codec, &NoEnvelope, &msg, &mut out) {
+        Ok(n) => n,
+        Err(code) => {
+            black_box(code.raw_code());
+            return;
+        }
+    };
+    black_box(written);
+    let mut decoded = Xcdr2BodyBuf::<32>::new();
+    let frame = black_box(&out[..]);
+    if let Some(used) = frame.get(..black_box(written)) {
+        match decode_framed(&codec, &NoEnvelope, used, &mut decoded) {
+            Ok(()) => {
+                black_box(decoded == msg);
+                let dup = decoded.clone();
+                black_box(dup == decoded);
+                if let Ok(body) = codec.view(&decoded) {
+                    black_box(fold(body.as_bytes()));
+                }
+            }
+            Err(code) => {
+                black_box(code.raw_code());
+            }
+        }
+    }
+    decoded.clear();
+    black_box(decoded.is_empty());
+}
+
 /// Probe entry point called by the harness-generated root.
-pub fn uvh_audit_entry() {
+pub fn up_audit_entry() {
     probe_primitive();
     probe_scalar();
     probe_codec();
+    probe_wire_codec();
 }

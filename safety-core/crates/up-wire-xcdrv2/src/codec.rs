@@ -13,6 +13,15 @@ use crate::primitive::{
     Xcdr2Primitive,
 };
 use crate::walk::{walk, write_members, MemberStep, MemberWrite};
+use up_core::{UStatusCode, WireCodec, WireFormatId};
+
+/// Minimum private-use wire format identifier admitted for XCDR2 (`0xF000`,
+/// `UPProtocol.Wires.Rpc.isPrivateId`).
+pub const XCDR2_FORMAT_ID_MIN: u16 = 0xF000;
+
+/// Maximum private-use wire format identifier admitted for XCDR2 (`0xFFFE`,
+/// `UPProtocol.Wires.Rpc.isPrivateId`).
+pub const XCDR2_FORMAT_ID_MAX: u16 = 0xFFFE;
 
 /// Reason an encode or decode call is refused. Nothing is published on refusal.
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -42,6 +51,25 @@ pub enum Xcdr2Error {
     NonZeroPadding,
     /// A Boolean octet other than 0 or 1.
     InvalidBoolean,
+}
+
+impl Xcdr2Error {
+    /// Map an XCDR2 codec refusal to its canonical non-success [`UStatusCode`]
+    /// (`UPProtocol.Wires.Serialized.Failure.status`).
+    pub const fn to_status_code(self) -> UStatusCode {
+        match self {
+            Self::OutputTooSmall => UStatusCode::OUT_OF_RANGE,
+            Self::ValueCount
+            | Self::InvalidValue { .. }
+            | Self::Truncated
+            | Self::Encapsulation
+            | Self::LengthMismatch
+            | Self::Misaligned
+            | Self::UnknownWriter
+            | Self::NonZeroPadding
+            | Self::InvalidBoolean => UStatusCode::INVALID_ARGUMENT,
+        }
+    }
 }
 
 #[cfg(not(charon))]
@@ -468,6 +496,12 @@ pub struct MemberViews<'a, 'b> {
 }
 
 impl<'b> MemberViews<'_, 'b> {
+    /// Number of unread members remaining in this view.
+    #[must_use]
+    pub const fn remaining(&self) -> usize {
+        self.body.wire.members.len().saturating_sub(self.index)
+    }
+
     /// Octets of the next member (`extract`), or `None` after the last one.
     pub fn next_member(&mut self) -> Option<&'b [u8]> {
         let Some(field) = self.body.wire.members.get(self.index) else {
@@ -498,7 +532,7 @@ impl<'b> Iterator for MemberViews<'_, 'b> {
 
     #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let left = self.body.wire.members.len().saturating_sub(self.index);
+        let left = self.remaining();
         (left, Some(left))
     }
 }
@@ -508,3 +542,275 @@ impl ExactSizeIterator for MemberViews<'_, '_> {}
 
 #[cfg(not(charon))]
 impl core::iter::FusedIterator for MemberViews<'_, '_> {}
+
+/// Fixed-capacity owned buffer holding canonical XCDR2 body octets (internal
+/// alignment gaps zeroed, excluding the eight-octet encapsulation/DHEADER
+/// prefix and trailing frame padding).
+///
+/// Serves as [`WireCodec::Message`] for [`Xcdr2Codec`]. `Debug` prints lengths
+/// only, because body octets may be confidential.
+#[must_use]
+#[derive(Clone)]
+pub struct Xcdr2BodyBuf<const MAX_BODY: usize> {
+    bytes: [u8; MAX_BODY],
+    len: usize,
+}
+
+impl<const MAX_BODY: usize> Xcdr2BodyBuf<MAX_BODY> {
+    /// An empty zeroed body buffer.
+    pub const fn new() -> Self {
+        Self {
+            bytes: [0u8; MAX_BODY],
+            len: 0,
+        }
+    }
+
+    /// Number of active body octets stored in this buffer.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether the buffer currently holds zero body octets.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// The stored body octets.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        match self.bytes.as_slice().get(..self.len) {
+            Some(octets) => octets,
+            // Unreachable: every writer maintains `self.len <= MAX_BODY`.
+            None => &[],
+        }
+    }
+
+    /// Zero every stored octet and reset the active length to zero.
+    pub fn clear(&mut self) {
+        self.bytes.as_mut_slice().fill(0);
+        self.len = 0;
+    }
+}
+
+impl<const MAX_BODY: usize> Default for Xcdr2BodyBuf<MAX_BODY> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<const MAX_BODY: usize> PartialEq for Xcdr2BodyBuf<MAX_BODY> {
+    fn eq(&self, other: &Self) -> bool {
+        self.len == other.len && self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl<const MAX_BODY: usize> Eq for Xcdr2BodyBuf<MAX_BODY> {}
+
+#[cfg(not(charon))]
+impl<const MAX_BODY: usize> core::hash::Hash for Xcdr2BodyBuf<MAX_BODY> {
+    #[inline]
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.as_bytes().hash(state);
+    }
+}
+
+#[cfg(not(charon))]
+impl<const MAX_BODY: usize> core::fmt::Debug for Xcdr2BodyBuf<MAX_BODY> {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Xcdr2BodyBuf")
+            .field("len", &self.len)
+            .field("capacity", &MAX_BODY)
+            .finish()
+    }
+}
+
+/// Writes checked member values directly into a zeroed body buffer starting at offset 0.
+struct BodyPack<'a> {
+    fields: &'a [Xcdr2Field<'a>],
+    values: &'a [&'a [u8]],
+}
+
+impl MemberWrite for BodyPack<'_> {
+    /// Leaves the gap untouched and copies the value after it, relative to body offset 0 (`pack`).
+    fn write(&self, index: usize, cursor: u64, out: &mut [u8]) -> u64 {
+        if let (Some(field), Some(bits)) = (self.fields.get(index), self.values.get(index)) {
+            if let Some((start, stop)) = field.placement(cursor) {
+                place(out, start, bits);
+                return stop;
+            }
+        }
+        // Unreachable: only accepted declarations with checked values are written.
+        cursor
+    }
+}
+
+/// [`WireCodec`] binding a validated [`Xcdr2Wire`] to its deployment-agreed
+/// private-use [`WireFormatId`] (`0xF000..=0xFFFE`) over fixed-capacity
+/// [`Xcdr2BodyBuf`] messages.
+///
+/// Composes directly with `up_core::wire::encode_framed` and
+/// `up_core::wire::decode_framed`.
+#[must_use]
+#[derive(Copy, Clone)]
+#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+pub struct Xcdr2Codec<'a, const MAX_BODY: usize> {
+    wire: Xcdr2Wire<'a>,
+    format: WireFormatId,
+}
+
+impl<'a, const MAX_BODY: usize> Xcdr2Codec<'a, MAX_BODY> {
+    /// Pair a validated [`Xcdr2Wire`] with its deployment-agreed private-use
+    /// [`WireFormatId`] (`0xF000..=0xFFFE`, `UPProtocol.Wires.Rpc.isPrivateId`).
+    ///
+    /// # Errors
+    ///
+    /// * [`UStatusCode::INVALID_ARGUMENT`] when `format.0` is outside
+    ///   `0xF000..=0xFFFE`.
+    /// * [`UStatusCode::OUT_OF_RANGE`] when the wire's body length exceeds
+    ///   `MAX_BODY`.
+    pub fn new(wire: Xcdr2Wire<'a>, format: WireFormatId) -> Result<Self, UStatusCode> {
+        if format.0 < XCDR2_FORMAT_ID_MIN || format.0 > XCDR2_FORMAT_ID_MAX {
+            return Err(UStatusCode::INVALID_ARGUMENT);
+        }
+        if wire.sizes.body_length() > usize_to_u64(MAX_BODY) {
+            return Err(UStatusCode::OUT_OF_RANGE);
+        }
+        Ok(Self { wire, format })
+    }
+
+    /// The underlying validated declaration and size class.
+    pub const fn wire(&self) -> Xcdr2Wire<'a> {
+        self.wire
+    }
+
+    /// The validated private-use wire format identifier.
+    pub const fn format(&self) -> WireFormatId {
+        self.format
+    }
+
+    /// Pack one value per member directly into `out` (`pack`), leaving `out`
+    /// untouched on refusal.
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`Xcdr2Error::ValueCount`], [`Xcdr2Error::InvalidValue`],
+    /// [`Xcdr2Error::OutputTooSmall`].
+    pub fn pack(
+        &self,
+        values: &[&[u8]],
+        out: &mut Xcdr2BodyBuf<MAX_BODY>,
+    ) -> Result<(), Xcdr2Error> {
+        let fields = self.wire.members;
+        if fields.len() != values.len() {
+            return Err(Xcdr2Error::ValueCount);
+        }
+        let check = MemberValues { fields, values };
+        match walk(&check, 0, fields.len(), 0) {
+            Ok(_) => {}
+            Err(error) => return Err(error),
+        }
+        let Some(body_len) = u64_to_usize(self.wire.sizes.body_length()) else {
+            return Err(Xcdr2Error::OutputTooSmall);
+        };
+        if body_len > MAX_BODY {
+            return Err(Xcdr2Error::OutputTooSmall);
+        }
+        let storage = out.bytes.as_mut_slice();
+        storage.fill(0);
+        let packer = BodyPack { fields, values };
+        write_members(&packer, fields.len(), storage);
+        out.len = body_len;
+        Ok(())
+    }
+
+    /// Validate `body` against this codec's declaration and return a checked
+    /// [`DecodedBody`] view for member extraction.
+    ///
+    /// # Errors
+    ///
+    /// [`Xcdr2Error::LengthMismatch`], [`Xcdr2Error::NonZeroPadding`], or
+    /// [`Xcdr2Error::InvalidBoolean`].
+    pub fn view<'b>(
+        &self,
+        body: &'b Xcdr2BodyBuf<MAX_BODY>,
+    ) -> Result<DecodedBody<'a, 'b>, Xcdr2Error> {
+        if usize_to_u64(body.len) != self.wire.sizes.body_length() {
+            return Err(Xcdr2Error::LengthMismatch);
+        }
+        let Some(octets) = body.bytes.as_slice().get(..body.len) else {
+            return Err(Xcdr2Error::LengthMismatch);
+        };
+        let fields = self.wire.members;
+        match walk(
+            &BodyScan {
+                fields,
+                body: octets,
+            },
+            0,
+            fields.len(),
+            0,
+        ) {
+            Ok(_) => Ok(DecodedBody {
+                wire: self.wire,
+                octets,
+            }),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+impl<const MAX_BODY: usize> WireCodec for Xcdr2Codec<'_, MAX_BODY> {
+    type Message = Xcdr2BodyBuf<MAX_BODY>;
+
+    fn wire_format(&self) -> WireFormatId {
+        self.format
+    }
+
+    fn encode(&self, msg: &Self::Message, out: &mut [u8]) -> Result<usize, UStatusCode> {
+        let body = match self.view(msg) {
+            Ok(body) => body,
+            Err(error) => return Err(error.to_status_code()),
+        };
+        let extent = self.wire.sizes.extent();
+        let Some(length) = u64_to_usize(extent) else {
+            return Err(UStatusCode::OUT_OF_RANGE);
+        };
+        if length > out.len() {
+            return Err(UStatusCode::OUT_OF_RANGE);
+        }
+        // Unreachable refusal: setup bounds the body below 2^32.
+        let Some(encoded) = Xcdr2Encoded::new(self.wire.sizes.body_length()) else {
+            return Err(UStatusCode::OUT_OF_RANGE);
+        };
+        match out.get_mut(..length) {
+            Some(frame) => frame.fill(0),
+            None => return Err(UStatusCode::OUT_OF_RANGE),
+        }
+        place(out, 0, &encoded.header());
+        place(out, 8, body.as_bytes());
+        Ok(length)
+    }
+
+    fn decode_into(&self, bytes: &[u8], out: &mut Self::Message) -> Result<(), UStatusCode> {
+        let body = match self.wire.decoder().decode(bytes) {
+            Ok(body) => body,
+            Err(error) => return Err(error.to_status_code()),
+        };
+        let octets = body.as_bytes();
+        let body_len = octets.len();
+        if body_len > MAX_BODY {
+            return Err(UStatusCode::OUT_OF_RANGE);
+        }
+        let storage = out.bytes.as_mut_slice();
+        storage.fill(0);
+        match storage.get_mut(..body_len) {
+            Some(dst) => dst.copy_from_slice(octets),
+            None => return Err(UStatusCode::OUT_OF_RANGE),
+        }
+        out.len = body_len;
+        Ok(())
+    }
+}

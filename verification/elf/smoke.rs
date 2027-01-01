@@ -7,9 +7,12 @@
 //! headers and one-octet corruptions of a valid frame, each with its exact outcome. Executed only
 //! under emulation (QEMU_EMULATED_ONLY).
 
+use up_core::wire::{decode_framed, encode_framed, NoEnvelope, WireCodec};
+use up_core::{UStatusCode, WireFormatId};
 use up_wire_xcdrv2::{
-    padding, CodecBounds, ScalarError, SetupError, SizeClass, Xcdr2Encoded, Xcdr2Error, Xcdr2Field,
-    Xcdr2Primitive, Xcdr2Wire,
+    padding, CodecBounds, ScalarError, SetupError, SizeClass, Xcdr2BodyBuf, Xcdr2Codec,
+    Xcdr2Encoded, Xcdr2Error, Xcdr2Field, Xcdr2Primitive, Xcdr2Wire, XCDR2_FORMAT_ID_MAX,
+    XCDR2_FORMAT_ID_MIN,
 };
 
 type Check<'a> = &'a mut dyn FnMut(&'static str, bool);
@@ -531,8 +534,86 @@ fn smoke_equality(check: Check<'_>) {
     check("encoded ne", Xcdr2Encoded::new(2) != Xcdr2Encoded::new(1));
 }
 
+fn smoke_wire_codec(check: Check<'_>) {
+    let fields = [
+        Xcdr2Field::from(("flag", Xcdr2Primitive::Boolean)),
+        Xcdr2Field::array(b"grid", Xcdr2Primitive::I16, &[2]),
+    ];
+    let Ok(wire) = Xcdr2Wire::new(BOUNDS, &fields) else {
+        check("wire codec setup", false);
+        return;
+    };
+    check(
+        "reject public format id",
+        Xcdr2Codec::<16>::new(wire, WireFormatId(1)) == Err(UStatusCode::INVALID_ARGUMENT),
+    );
+    check(
+        "reject max+1 format id",
+        Xcdr2Codec::<16>::new(wire, WireFormatId(0xFFFF)) == Err(UStatusCode::INVALID_ARGUMENT),
+    );
+    check(
+        "reject small capacity",
+        Xcdr2Codec::<5>::new(wire, WireFormatId(XCDR2_FORMAT_ID_MIN))
+            == Err(UStatusCode::OUT_OF_RANGE),
+    );
+    let Ok(codec) = Xcdr2Codec::<16>::new(wire, WireFormatId(XCDR2_FORMAT_ID_MAX)) else {
+        check("codec new", false);
+        return;
+    };
+    check(
+        "wire format id",
+        codec.wire_format() == WireFormatId(XCDR2_FORMAT_ID_MAX),
+    );
+    let values: [&[u8]; 2] = [&[1], &[0x34, 0x12, 0x78, 0x56]];
+    let mut msg = Xcdr2BodyBuf::<16>::default();
+    check("body buf empty", msg.is_empty());
+    check("pack body", codec.pack(&values, &mut msg).is_ok());
+    check("body len 6", msg.len() == 6);
+    let mut framed = [0xAAu8; 24];
+    let Ok(written) = encode_framed(&codec, &NoEnvelope, &msg, &mut framed) else {
+        check("encode_framed", false);
+        return;
+    };
+    check("framed len 16", written == 16);
+    check(
+        "framed tail zeroed",
+        framed[written..].iter().all(|b| *b == 0),
+    );
+    let mut decoded = Xcdr2BodyBuf::<16>::new();
+    check(
+        "decode_framed",
+        decode_framed(&codec, &NoEnvelope, &framed[..written], &mut decoded).is_ok(),
+    );
+    check("roundtrip eq", decoded == msg);
+    match codec.view(&decoded) {
+        Ok(body) => {
+            let mut members = body.members();
+            check("remaining 2", members.remaining() == 2);
+            check("member 0", members.next_member() == Some(&[1u8][..]));
+            check("remaining 1", members.remaining() == 1);
+            check(
+                "member 1",
+                members.next_member() == Some(&[0x34u8, 0x12, 0x78, 0x56][..]),
+            );
+            check("remaining 0", members.remaining() == 0);
+        }
+        Err(_) => check("view body", false),
+    }
+    let mut bad = [0u8; 16];
+    bad.copy_from_slice(&framed[..16]);
+    bad[9] = 0xFF;
+    check(
+        "fail-closed gap",
+        decode_framed(&codec, &NoEnvelope, &bad, &mut decoded)
+            == Err(UStatusCode::INVALID_ARGUMENT),
+    );
+    check("destination preserved on fail", decoded == msg);
+    decoded.clear();
+    check("cleared", decoded.is_empty());
+}
+
 /// Smoke entry point called by the harness-generated root.
-pub fn uvh_smoke(check: &mut dyn FnMut(&'static str, bool)) {
+pub fn up_smoke(check: &mut dyn FnMut(&'static str, bool)) {
     smoke_scalars(check);
     smoke_layout(check);
     smoke_setup(check);
@@ -540,4 +621,5 @@ pub fn uvh_smoke(check: &mut dyn FnMut(&'static str, bool)) {
     smoke_codec(check);
     smoke_refusals(check);
     smoke_equality(check);
+    smoke_wire_codec(check);
 }

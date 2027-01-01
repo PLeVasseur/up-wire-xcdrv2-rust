@@ -15,10 +15,18 @@ pub(crate) const fn usize_to_u64(value: usize) -> u64 {
 
 /// Converts a `u64` offset to `usize`, returning `None` when it exceeds `usize::MAX`.
 #[must_use]
-pub(crate) const fn u64_to_usize(value: u64) -> Option<usize> {
-    let narrow = value as usize;
-    if usize_to_u64(narrow) == value {
-        Some(narrow)
+pub(crate) fn u64_to_usize(value: u64) -> Option<usize> {
+    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
+    let lo0 = usize::from(u16::from_le_bytes([b0, b1]));
+    let lo1 = usize::from(u16::from_le_bytes([b2, b3]));
+    let hi0 = usize::from(u16::from_le_bytes([b4, b5]));
+    let hi1 = usize::from(u16::from_le_bytes([b6, b7]));
+    let low = lo0 | (lo1 << 16);
+    let high = hi0 | (hi1 << 16);
+    // On 32-bit targets `((high << 16) << 16)` shifts out to zero and the check below fails for `>= 2^32`.
+    let combined = low | ((high << 16) << 16);
+    if usize_to_u64(combined) == value {
+        Some(combined)
     } else {
         None
     }
@@ -217,8 +225,6 @@ impl core::fmt::Debug for Xcdr2Field<'_> {
 /// An optional scalar member without a default, named by a string.
 ///
 /// In a `const`, use [`Xcdr2Field::scalar`] with `"name".as_bytes()`.
-// `str::as_bytes` has no model in the pinned Aeneas, so this conversion is compiled out.
-#[cfg(not(charon))]
 impl<'a> From<(&'a str, Xcdr2Primitive)> for Xcdr2Field<'a> {
     #[inline]
     fn from((name, kind): (&'a str, Xcdr2Primitive)) -> Self {

@@ -8,6 +8,11 @@ license = "Apache-2.0"
 description = "Allocation-free appendable little-endian XCDR2 codec core"
 publish = false
 
+# One-way edge into the wire-format-agnostic safety core of `up-rust`, pinned to
+# a reviewed, pushed commit. `up-core` never depends on a wire crate.
+[dependencies]
+up-core = { git = "https://github.com/PLeVasseur/up-rust", rev = "f6e85c30465cbfe256e5b81a282293feff104f9f", default-features = false }
+
 # Keep every lint in this file. `stage_offline_deps.py` vendors the crate
 # directory on its own and rejects manifests that inherit from a parent.
 [lints.rust]
@@ -41,6 +46,9 @@ disallowed_methods = "forbid"
 disallowed_types = "forbid"
 disallowed_macros = "forbid"
 ignore_without_reason = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
 # Public API shape. `clippy.toml` makes these apply to exported items.
 must_use_candidate = "deny"
 missing_errors_doc = "deny"
@@ -63,6 +71,10 @@ manual_range_contains = "allow"
 manual_unwrap_or = "allow"
 manual_unwrap_or_default = "allow"
 match_like_matches_macro = "allow"
+
+# Charon translates referenced `up-core` items with their bodies so proofs carry zero axioms.
+[package.metadata.charon]
+include = ["up_core"]
 
 # Charon reads `flags`. The keys `rustflags` and `args` are silently ignored,
 # which pulls `core::fmt` into the extracted model.
