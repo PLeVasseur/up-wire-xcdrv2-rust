@@ -26,3 +26,8 @@ globs = ["UpWireXcdr2Core.+"]
 
 [[lean_lib]]
 name = "UpWireXcdr2CoreAllProofs"
+
+[[lean_exe]]
+name = "up-wire-xcdrv2-drt"
+srcDir = "drt"
+root = "Drt"

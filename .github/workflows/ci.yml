@@ -27,79 +27,28 @@ env:
   LAKE_RESTORE_ARTIFACTS: "false"
   ELAN_AUTO_INSTALL: "0"
   UV_USE_IO_URING: "0"
-  RUST_ELF_TOOLCHAIN: "1.100.1"
-  CARGO_INCREMENTAL: "0"
-  CARGO_TERM_COLOR: "never"
   UP_DISCLOSURES: >-
     PRODUCTION = NO-GO · SILICON_QUALIFICATION = NO-GO · ASIL-B = NO-GO ·
     QEMU_EMULATED_ONLY · PRODUCT_QUALIFICATION_PASS = false
 
 jobs:
   rust:
-    uses: PLeVasseur/up-verify-harness/.github/workflows/rust-stock.yml@ad770347f787d953c022ef660fbef0dfca4170c2
+    uses: PLeVasseur/up-verify-harness/.github/workflows/rust-stock.yml@092ed517a756de10c146439758690a7c5bbf8f5f
     with:
       manifest-path: "safety-core/Cargo.toml"
       toolchain: "1.88.0"
       all-features: false
       run-doc: true
       deny-config: "deny.toml"
-      run-elf: false
-
-  # Run up-elf-check locally rather than via rust-stock.yml's elf job because
-  # up-wire-xcdrv2 depends on git `up-core` and up-elf-check builds `--offline`,
-  # requiring `cargo fetch --locked` before invoking up-elf-check on a clean runner.
-  elf:
-    if: github.event_name != 'pull_request_target'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: repo
-          persist-credentials: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: "PLeVasseur/up-verify-harness"
-          ref: "ad770347f787d953c022ef660fbef0dfca4170c2"
-          path: tools
-          persist-credentials: false
-
-      - name: Install Rust toolchains and QEMU
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.88.0 --profile minimal --component rustfmt
-          rustup toolchain install "${RUST_ELF_TOOLCHAIN}" --profile minimal \
-            --component rust-src --component llvm-tools
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-system-misc
-
-      - name: Check ELF harness formatting, fetch locked git deps, and run 5-ISA up-elf-check + QEMU
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustfmt +1.88.0 --edition 2021 --check \
-            repo/verification/elf/probe.rs \
-            repo/verification/elf/smoke.rs
-          cargo "+${RUST_ELF_TOOLCHAIN}" fetch \
-            --manifest-path repo/safety-core/Cargo.toml --locked
-          cargo "+${RUST_ELF_TOOLCHAIN}" build --release --locked \
-            --manifest-path tools/up-elf-check/Cargo.toml --bin up-elf-check
-          tools/up-elf-check/target/release/up-elf-check audit \
-            --crate-dir repo/safety-core/crates/up-wire-xcdrv2 \
-            --target all \
-            --stack-budget 4096 \
-            --probe repo/verification/elf/probe.rs \
-            --smoke repo/verification/elf/smoke.rs \
-            --qemu
-
-      - name: Record mandatory disclosures
-        if: always()
-        shell: bash
-        run: |
-          printf '### elf\n> %s\n' "$UP_DISCLOSURES" \
-            >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+      run-elf: true
+      elf-crate-dir: "safety-core/crates/up-wire-xcdrv2"
+      elf-probe: "verification/elf/probe.rs"
+      elf-smoke: "verification/elf/smoke.rs"
+      elf-targets: "all"
+      elf-qemu: true
+      elf-stack-budget: "4096"
+      tools-repo: "PLeVasseur/up-verify-harness"
+      tools-ref: "092ed517a756de10c146439758690a7c5bbf8f5f"
 
   lean:
     if: github.event_name != 'pull_request_target'
@@ -114,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: "PLeVasseur/up-verify-harness"
-          ref: "ad770347f787d953c022ef660fbef0dfca4170c2"
+          ref: "092ed517a756de10c146439758690a7c5bbf8f5f"
           path: tools
           persist-credentials: false
 
@@ -288,6 +237,28 @@ jobs:
               -u LAKE_OVERRIDE_LEAN -u LEAN \
               lake check --from-export="$export_ndjson" --paranoid --inadvisably-no-sandbox
           )
+
+      - name: Build Lean DRT oracle and run Rust-vs-Lean DRT cross-check
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.88.0 --profile minimal \
+            --component rustfmt --component clippy
+
+          (
+            cd repo/proofs
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake --no-cache --wfail build up-wire-xcdrv2-drt
+          )
+
+          drt_manifest="repo/verification/diagnostics/drt/Cargo.toml"
+          drt_bin="$(cd repo/proofs && pwd)/.lake/build/bin/up-wire-xcdrv2-drt"
+          cargo +1.88.0 fmt --manifest-path "$drt_manifest" --check
+          cargo +1.88.0 clippy --manifest-path "$drt_manifest" --locked --all-targets -- -D warnings
+          UP_WIRE_XCDRV2_DRT_BIN="$drt_bin" UP_WIRE_XCDRV2_DRT_REQUIRE=1 \
+            cargo +1.88.0 test --manifest-path "$drt_manifest" --locked -- --nocapture
+          cargo +1.88.0 run --manifest-path "$drt_manifest" --locked -- --oracle "$drt_bin"
 
       - name: Record mandatory disclosures
         if: always()
