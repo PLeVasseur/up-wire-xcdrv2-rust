@@ -30,6 +30,6 @@ Verification uses stock Cargo (`fmt`, `clippy --all-targets -D warnings` with an
 (`SPEC_PIN.json` verification, `lake --no-cache --wfail build`, `up-lean-check`, `nanoda_bin`
 with `unpermitted_axiom_hard_error: true`, and `lake check --from-export --paranoid` across 6
 kernels), and live Rust-vs-Lean DRT (`lake --no-cache --wfail build up-wire-xcdrv2-drt` +
-`UP_WIRE_XCDRV2_DRT_REQUIRE=1 cargo +1.100.1 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked`,
+`UP_WIRE_XCDRV2_DRT_REQUIRE=1 cargo +1.100.1 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked -- --include-ignored`,
 660 deterministic vectors plus comparator and live-oracle negative controls). See
 `.github/workflows/ci.yml`.
